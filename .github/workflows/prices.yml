@@ -1,0 +1,33 @@
+name: Mise à jour des cours
+
+on:
+  schedule:
+    # toutes les 15 minutes, du lundi au vendredi, de 7h à 17h45 UTC (séance européenne)
+    - cron: '*/15 7-17 * * 1-5'
+  workflow_dispatch: {}   # bouton "Run workflow" pour lancer à la main
+
+concurrency:
+  group: prices
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      SUPABASE_SCHEMA: arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Cours
+        run: python update_prices.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Photo quotidienne
+        run: node snapshot.mjs
