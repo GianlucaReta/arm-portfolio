@@ -317,6 +317,7 @@ const pct = x => (x * 100).toFixed(0).replace('.', ',') + ' %';
 
 // ---------- Optimisation variance minimale ----------
 export function minVariance(mkt, tickers, lo = 0.05, hi = 0.2, iters = 4000) {
+  tickers = tickers.filter(tk => mkt.returns(tk)); // un titre sans historique est ignoré
   const R = tickers.map(tk => mkt.returns(tk)); const n = R.length;
   if (n === 0 || lo * n > 1 || hi * n < 1) return null;
   const C = R.map(a => R.map(b => covar(a, b)));
