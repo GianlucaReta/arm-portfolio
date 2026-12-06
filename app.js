@@ -55,19 +55,35 @@ const ROUTES = [
   ['historique', 'Historique', 'hist', viewHistory],
   ['mandat', 'Mandat et alertes', 'mand', viewMandate],
   ['hypotheses', 'Hypothèses', 'hyp', viewAssumptions],
+  ['titre', 'Fiche titre', 'pos', viewTitle, true],
 ];
 const route = () => location.hash.replace(/^#\/?/, '').split('?')[0];
+const params = () => new URLSearchParams(location.hash.split('?')[1] || '');
+const LOGO = ['#B5472F', '#C8962E', '#2F8A8A', '#3C6EA8', '#6A5AA6', '#2E7D5B', '#8C3B6E', '#4B5563', '#7A6A3A', '#5E7A99', '#D08A2E', '#2B2B2B'];
+const logo = (tk, size = 34) => { let h = 0; for (const c of String(tk)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `<span class="logo" style="width:${size}px;height:${size}px;font-size:${Math.round(size / 3)}px;background:${LOGO[h % LOGO.length]}">${esc(String(tk).slice(0, 2))}</span>`; };
+const tkCell = (tk, name, extra = '') => `<a class="tkcell" href="#/titre?tk=${encodeURIComponent(tk)}">${logo(tk)}<span><span class="tk">${esc(tk)}${extra}</span><span class="nm">${esc(name)}</span></span></a>`;
+
+function renderTicker() {
+  const el = $('#ticker'); if (!el || !S) return;
+  const list = S.data.instruments.filter(i => i.selected !== false && S.mkt.spot(i.ticker)).sort((a, b) => (b.kind === 'index') - (a.kind === 'index') || a.ticker.localeCompare(b.ticker));
+  const items = list.map(i => { const p = S.mkt.spot(i.ticker), pc = S.mkt.prevClose(i.ticker); const ch = pc ? p / pc - 1 : null;
+    const label = i.kind === 'index' || i.kind === 'fx' ? i.name.replace(' (ETF EXSA)', '') : i.ticker;
+    return `<a class="tk-item" href="#/titre?tk=${encodeURIComponent(i.ticker)}"><b>${esc(label)}</b><span class="num">${fmt(p, p < 10 ? 3 : 2)}</span><span class="num ${tone(ch)}">${pct(ch, 2, true)}</span></a>`; }).join('');
+  el.innerHTML = `<div class="tk-track" style="animation-duration:${Math.max(30, list.length * 3)}s">${items}${items}</div>`;
+}
 
 function renderNav() {
-  const r = route();
+  const r = route() === 'titre' ? 'positions' : route();
   const link = ([k, label, ic]) => `<a href="#/${k}" class="${k === r ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[ic]}</svg>${label}</a>`;
-  $('#menu').innerHTML = ROUTES.map(link).join('');
-  $('#mnav').innerHTML = ROUTES.map(([k, label]) => `<a href="#/${k}" class="${k === r ? 'on' : ''}">${label}</a>`).join('');
+  $('#menu').innerHTML = ROUTES.filter(x => !x[4]).map(link).join('');
+  $('#mnav').innerHTML = ROUTES.filter(x => !x[4]).map(([k, label]) => `<a href="#/${k}" class="${k === r ? 'on' : ''}">${label}</a>`).join('');
   const u = store.user;
+  renderTicker();
   $('#foot').innerHTML = `
-    ${store.mode === 'demo' ? '<span class="pill warn">Mode démo</span>' : u ? `<span>Connecté : ${esc(u.email)}</span><span class="pill ${store.member ? 'ok' : 'warn'}">${store.member ? 'Membre du groupe' : 'Lecture seule'}</span>` : '<span class="pill">Lecture seule</span>'}
+    ${store.mode === 'demo' ? '<span class="pill warn">Mode démo</span>' : u ? `<div class="me"><span class="avatar">${esc(u.email.slice(0, 2).toUpperCase())}</span><span><b>${esc(u.email.split('@')[0])}</b><span>${store.member ? 'Membre du groupe' : 'Lecture seule'}</span></span></div>` : '<span class="pill">Lecture seule</span>'}
     ${store.mode === 'live' ? (u ? '<button class="btn sm" id="logout">Se déconnecter</button>' : '<button class="btn sm" id="login">Connexion du groupe</button>') : ''}
-    <button class="btn sm" id="theme">Thème clair / sombre</button>
+    <button class="btn sm" id="theme">${(document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre'}</button>
     <span>ESSCA, M2 Banque et Risque</span>`;
   $('#login')?.addEventListener('click', loginModal);
   $('#logout')?.addEventListener('click', async () => { await signOut(); toast('Déconnecté'); });
@@ -84,7 +100,7 @@ function render() {
   charts.forEach(c => c.destroy()); charts = [];
   renderNav();
   const r = ROUTES.find(x => x[0] === route()) || ROUTES[0];
-  const el = $('#view');
+  const el = $('#view'); el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
   try { r[3](el); } catch (e) { console.error(e); el.innerHTML = `<div class="banner">Erreur d'affichage : ${esc(e.message)}</div>`; }
 }
 
@@ -93,7 +109,7 @@ function header(title, sub, tools = '') {
   const age = m.lastUpdate ? (Date.now() - Date.parse(m.lastUpdate)) / 60000 : 1e9;
   const live = store.mode === 'live' && age < 30;
   return `${store.mode === 'demo' ? `<div class="banner">Mode démo : données figées de l'Excel${store.error ? ' (Supabase injoignable : ' + esc(store.error) + ')' : ''}. Les ordres passés ici sont simulés et disparaissent au rechargement.</div>` : ''}
-  <div class="top"><div><h1>${title}</h1><div class="sub">${sub}</div></div>
+  <div class="top"><div>${title ? `<h1>${title}</h1>` : ''}${sub ? `<div class="sub">${sub}</div>` : ''}</div>
   <div class="tools">${tools}<span class="pill ${live ? 'ok live' : ''}"><span class="dot"></span>Cours du ${frDateTime(m.lastUpdate)}</span></div></div>`;
 }
 const kpi = (l, v, s = '', cls = '') => `<div class="kpi"><div class="l">${l}</div><div class="v ${cls}">${v}</div><div class="s">${s}</div></div>`;
@@ -104,7 +120,7 @@ function lineChart(canvas, labels, sets, opts = {}) {
     type: opts.type || 'line', plugins: opts.plugins || [],
     data: { labels, datasets: sets.map((s, i) => ({ borderWidth: 2, pointRadius: 0, tension: 0.15, borderColor: s.color || css('--c' + (i + 1)), backgroundColor: s.fill || s.color || css('--c' + (i + 1)), ...s })) },
     options: {
-      responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+      responsive: true, maintainAspectRatio: false, animation: opts.animate === false ? false : { duration: 900, easing: 'easeOutQuart' }, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: sets.length > 1, position: 'bottom', labels: { color: css('--ink-2'), boxWidth: 12, boxHeight: 2, font: { family: 'Inter', size: 12 } } },
         tooltip: { callbacks: { label: c => `${c.dataset.label} : ${opts.fmt ? opts.fmt(c.parsed.y ?? c.parsed.x) : fmt(c.parsed.y, 2)}` } } },
       scales: {
@@ -125,16 +141,15 @@ function viewDashboard(el) {
   const capPct = mand.exposureRatio / mand.cap;
   el.innerHTML = header('Tableau de bord', `Capital de départ ${eur(val.set.initial_capital)}, valorisation au ${frDate(val.asOf)}`) + `
   <div class="kpis">
-    ${kpi('Valeur du portefeuille', eur(val.total), `<span class="${tone(val.ret)}">${pct(val.ret, 2, true)}</span> depuis l'origine`)}
+    <div class="kpi hero"><div class="l">Valeur du portefeuille</div><div class="v">${eur(val.total)}</div><div class="s"><span class="${tone(val.ret)}"><b>${pct(val.ret, 2, true)}</b> depuis l'origine</span>&nbsp;&nbsp;·&nbsp;&nbsp;plus haut ${eur(mand.hwm)}</div></div>
     ${kpi('Résultat du jour (actions)', sgnEur(val.dayPnL), 'variation depuis la clôture de la veille', tone(val.dayPnL))}
     ${kpi('Trésorerie disponible', eur(val.freeCash), `marge futures ${eur(val.margin)}`, val.freeCash < 0 ? 'neg' : '')}
     ${kpi('Exposition / valeur', fmt(mand.exposureRatio, 2) + ' x', `plafond ${fmt(mand.cap, 1)} x`, capPct > 1 ? 'neg' : '')}
     ${kpi('VaR 99 % à 1 jour', eur(risk.total.var99), `${pct(risk.total.var99 / val.total)} de la valeur, dérivés inclus`)}
-    ${kpi('Statut du mandat', `<span class="pill ${mand.level}">${esc(mand.status.split(' :')[0])}</span>`, esc(mand.status.split(' : ')[1] || ''))}
   </div>
   <div class="grid g21">
     <div class="card"><header><h2>Performance comparée</h2><p>base 100 au ${frDate(hist[0]?.d)}</p></header><div class="chart"><canvas id="perf"></canvas></div></div>
-    <div class="card"><header><h2>Budget de risque</h2><p>règles du mandat</p></header>
+    <div class="card"><header><h2>Budget de risque</h2><span class="pill ${mand.level}" title="${esc(mand.status)}">${mand.level === 'ok' ? 'Mandat respecté' : esc(mand.status.split(' :')[0].toLowerCase().replace(/^./, c => c.toUpperCase()))}</span></header>
       <div class="kv">
         <div>Plus haut historique</div><div>${eur(mand.hwm)}</div>
         <div>Plancher actuel</div><div>${eur(mand.floor)}</div>
@@ -150,7 +165,7 @@ function viewDashboard(el) {
   </div>
   <div class="card" style="margin-bottom:16px"><header><h2>Actions en portefeuille</h2><p>${groups.length} lignes, ${eur(val.equity)}</p></header>
     <div class="tbl"><table><thead><tr><th>Titre</th><th class="n">Quantité</th><th class="n">Prix moyen</th><th class="n">Cours</th><th class="n">Jour</th><th class="n">Valeur</th><th class="n">P&amp;L latent</th><th class="n">Rendement</th><th class="n">Poids</th></tr></thead>
-    <tbody>${groups.map(g => `<tr><td><div class="tk">${esc(g.ticker)}${g.side === 'short' ? ' <span class="pill bad">vendeur</span>' : ''}</div><div class="nm">${esc(g.name)}</div></td>
+    <tbody>${groups.map(g => `<tr><td>${tkCell(g.ticker, g.name, g.side === 'short' ? ' <span class="pill bad">vendeur</span>' : '')}</td>
       <td class="n">${fmt(g.qty)}</td><td class="n">${fmt(g.avg, 2)}</td><td class="n">${fmt(g.last, 2)}</td>
       <td class="n ${tone(g.dayChg)}">${pct(g.dayChg, 2, true)}</td><td class="n">${eur(g.mv)}</td>
       <td class="n ${tone(g.pnl)}">${sgnEur(g.pnl)}</td><td class="n ${tone(g.ret)}">${pct(g.ret, 1, true)}</td><td class="n">${pct(g.weight, 1)}</td></tr>`).join('')}</tbody>
@@ -200,7 +215,7 @@ function viewPositions(el) {
   const btn = p => can ? `<button class="btn sm" data-close="${p.id}">Clôturer</button>` : '';
   let body = '';
   if (posTab === 'stock') body = `<table><thead><tr><th>ID</th><th>Titre</th><th>Sens</th><th>Date</th><th class="n">Quantité</th><th class="n">Prix d'entrée</th><th class="n">Cours</th><th class="n">Valeur</th><th class="n">P&amp;L</th><th class="n">Rendement</th><th></th></tr></thead><tbody>
-    ${val.stocks.map(s => `<tr><td class="muted">${s.id}</td><td><div class="tk">${esc(s.ticker)}</div><div class="nm">${esc(s.name)}</div></td><td>${s.side === 'long' ? 'Achat' : 'Vente à découvert'}</td><td>${frDate(s.open_date)}</td>
+    ${val.stocks.map(s => `<tr><td class="muted">${s.id}</td><td>${tkCell(s.ticker, s.name)}</td><td>${s.side === 'long' ? 'Achat' : 'Vente à découvert'}</td><td>${frDate(s.open_date)}</td>
     <td class="n">${fmt(s.qty)}</td><td class="n">${fmt(s.entry_price, 2)}</td><td class="n">${fmt(s.last, 2)}</td><td class="n">${eur(s.mv)}</td><td class="n ${tone(s.pnl)}">${sgnEur(s.pnl)}</td><td class="n ${tone(s.ret)}">${pct(s.ret, 1, true)}</td><td>${btn(s)}</td></tr>`).join('')}</tbody></table>`;
   if (posTab === 'option') body = `<table><thead><tr><th>ID</th><th>Option</th><th>Sens</th><th class="n">Contrats</th><th class="n">Échéance</th><th class="n">Spot</th><th class="n">Prime payée</th><th class="n">Prix théorique</th><th class="n">Delta</th><th class="n">Valeur</th><th class="n">P&amp;L</th><th></th></tr></thead><tbody>
     ${val.options.map(o => `<tr><td class="muted">${o.id}</td><td><div class="tk">${esc(o.ticker)} ${o.opt_type === 'call' ? 'Call' : 'Put'} ${fmt(o.strike, 0)}</div><div class="nm">${esc(o.name)}, taille ${fmt(o.mult)}</div></td><td>${o.side === 'long' ? 'Achat' : 'Vente'}</td>
@@ -265,10 +280,12 @@ function viewOrder(el) {
   const underl = data.instruments.filter(i => ['stock', 'etf', 'index'].includes(i.kind) && i.selected !== false && mkt.spot(i.ticker)).sort((a, b) => (b.kind === 'index') - (a.kind === 'index') || a.ticker.localeCompare(b.ticker));
   const opt = (list, sel) => list.map(i => `<option value="${esc(i.ticker)}" ${i.ticker === sel ? 'selected' : ''}>${esc(i.ticker)}, ${esc(i.name)}${mkt.spot(i.ticker) ? ' (' + fmt(mkt.spot(i.ticker), 2) + ')' : ''}</option>`).join('');
   const today = C.todayISO();
+  const pTk = params().get('tk'), pSide = params().get('side');
+  if (pTk && orderTab !== 'stock') orderTab = 'stock';
   const forms = {
     stock: `<div class="form">
-      <label class="f full">Titre<select name="ticker">${opt(tradable, 'TTE')}</select></label>
-      <label class="f">Sens<select name="side"><option value="long">Achat</option><option value="short">Vente à découvert</option></select></label>
+      <div class="sides full"><button type="button" class="side-btn buy ${pSide !== 'sell' ? 'on' : ''}" data-side="long">Acheter</button><button type="button" class="side-btn sell ${pSide === 'sell' ? 'on' : ''}" data-side="sell">Vendre</button><input type="hidden" name="side" value="${pSide === 'sell' ? 'sell' : 'long'}"></div>
+      <label class="f full">Titre<select name="ticker">${opt(tradable, pTk && tradable.some(i => i.ticker === pTk) ? pTk : 'TTE')}</select></label>
       <label class="f">Date<input name="date" type="date" value="${today}"></label>
       <label class="f">Quantité<input name="qty" type="number" min="1" step="1" value="100"></label>
       <label class="f">ou montant visé <small>(en €, calcule la quantité)</small><input name="amount" type="number" step="1000" placeholder="ex : 50000"></label>
@@ -316,12 +333,13 @@ function viewOrder(el) {
     <div class="card"><header><h2>${orderTab === 'new' ? 'Vérification' : 'Impact avant validation'}</h2><p>${orderTab === 'new' ? '' : 'simulation, rien n\'est enregistré'}</p></header><div id="prev"></div>
       <div class="notes" id="checks"></div>
       <label class="check" id="ackl" style="display:none"><input type="checkbox" id="ack"> Je confirme malgré l'avertissement du mandat</label>
-      <div style="margin-top:14px;display:flex;gap:8px"><button class="btn primary" id="go" ${can ? '' : 'disabled'}>${orderTab === 'new' ? 'Ajouter le titre' : 'Valider l\'ordre'}</button></div></div>
+      <div id="recap"></div><div style="margin-top:14px;display:flex;gap:8px"><button class="btn primary big" id="go" ${can ? '' : 'disabled'}>${orderTab === 'new' ? 'Ajouter le titre' : 'Vérifier l\'ordre'}</button></div></div>
   </div>`;
-  $$('#otabs button').forEach(b => b.onclick = () => { orderTab = b.dataset.k; render(); });
+  $$('#otabs button').forEach(b => b.onclick = () => { orderTab = b.dataset.k; if (location.hash.includes('?')) location.hash = '#/ordre'; else render(); });
   const f = $('#of');
   const g = n => f.elements[n];
   let touched = {};
+  $$('.side-btn', f).forEach(b => b.onclick = () => { $$('.side-btn', f).forEach(x => x.classList.toggle('on', x === b)); g('side').value = b.dataset.side; refresh(); });
   f.addEventListener('input', e => { touched[e.target.name] = true; if (e.target.name === 'ticker') { touched = { ticker: true }; prefill(); } if (e.target.name === 'amount') touched.qty = false; refresh(); });
 
   function prefill() {
@@ -345,7 +363,9 @@ function viewOrder(el) {
     if (orderTab === 'stock') {
       const price = +g('price').value;
       if (g('amount').value && !touched.qty) g('qty').value = Math.floor(+g('amount').value / price) || 0;
-      return { kind: 'stock', ticker: tk, name: ins.name || tk, side: g('side').value, qty: +g('qty').value, entry_price: price, open_date: g('date').value, mult: 1, currency: ins.currency || 'EUR', reason: g('reason').value.trim() };
+      const held = S.val.stocks.filter(x => x.ticker === tk && x.side === 'long').reduce((t, x) => t + x.qty, 0);
+      const want = g('side').value; const side = want === 'sell' ? (held > 0 ? 'sell' : 'short') : 'long';
+      return { kind: 'stock', ticker: tk, name: ins.name || tk, side, held, qty: +g('qty').value, entry_price: price, open_date: g('date').value, mult: 1, currency: ins.currency || 'EUR', reason: g('reason').value.trim() };
     }
     if (orderTab === 'option') {
       const p = { kind: 'option', ticker: tk, name: ins.name || tk, side: g('side').value, qty: +g('qty').value, mult: +g('mult').value, opt_type: g('opt_type').value, strike: +g('strike').value, maturity: g('maturity').value, vol: +g('vol').value, rate: +g('rate').value, open_date: g('date').value, currency: 'EUR', reason: g('reason').value.trim() };
@@ -369,9 +389,10 @@ function viewOrder(el) {
     const p = build(); current = p;
     if (!(p.qty > 0) || !(p.entry_price >= 0) || !p.ticker) { $('#prev').innerHTML = '<div class="empty">Complète le formulaire.</div>'; showChecks([]); return; }
     // simulation : on ajoute la position et son flux de trésorerie à une copie des données
-    const s = p.side === 'short' ? -1 : 1; const fx = mkt.fx(p.currency);
+    $('#recap').innerHTML = ''; $('#go').textContent = orderTab === 'new' ? 'Ajouter le titre' : 'Vérifier l\'ordre'; $('#go').dataset.step = '';
+    const s = p.side === 'short' || p.side === 'sell' ? -1 : 1; const fx = mkt.fx(p.currency);
     const flow = p.kind === 'stock' ? -s * p.qty * p.entry_price / fx : p.kind === 'option' ? -s * p.qty * p.mult * p.entry_price : 0;
-    const sim = { ...S.data, positions: [...S.data.positions, { ...p, id: -1, status: 'open' }], transactions: [...S.data.transactions, { amount: flow }] };
+    const sim = { ...S.data, positions: [...S.data.positions, { ...p, side: s < 0 ? 'short' : 'long', id: -1, status: 'open' }], transactions: [...S.data.transactions, { amount: flow }] };
     const v1 = C.valuePortfolio(sim, mkt); const r1 = C.riskModel(sim, mkt, v1, { sims: 0 });
     const v0 = S.val, r0 = S.risk;
     const row = (l, a, b, f2 = eur) => `<div>${l}</div><div>${f2(a)} <span class="muted">→</span> <b>${f2(b)}</b></div>`;
@@ -387,7 +408,12 @@ function viewOrder(el) {
       ${row('Volatilité annuelle totale', r0.total.annualVol, r1.total.annualVol, x => pct(x))}</div>`;
     // contrôles du mandat
     const set = v0.set;
-    if (p.kind === 'stock' && p.side === 'short') checks.push(['bad', "Le mandat interdit la vente à découvert d'actions."]);
+    if (p.kind === 'stock' && p.side === 'short') checks.push(['bad', "Tu ne détiens pas ce titre : ce serait une vente à découvert, interdite par le mandat."]);
+    if (p.kind === 'stock' && p.side === 'sell' && p.qty > p.held) checks.push(['bad', `Tu ne détiens que ${fmt(p.held)} titres ${p.ticker}.`]);
+    if (p.kind === 'stock' && p.side === 'sell' && p.qty <= p.held) {
+      let left = p.qty, res = 0;
+      for (const lot of store.data.positions.filter(x => x.status === 'open' && x.kind === 'stock' && x.ticker === p.ticker && x.side === 'long').sort((a, b) => (a.open_date || '').localeCompare(b.open_date || '') || a.id - b.id)) { if (left <= 0) break; const q = Math.min(left, lot.qty); res += (p.entry_price - lot.entry_price) * q / fx; left -= q; }
+      checks.push(['ok', `Vente de ${fmt(p.qty)} titres sur ${fmt(p.held)} détenus (lots les plus anciens d'abord), résultat estimé ${sgnEur(res)}.`]); }
     if (p.kind === 'stock' && p.side === 'long') {
       const g0 = C.groupStocks(v0).find(x => x.ticker === p.ticker && x.side === 'long');
       if (g0 && g0.last < g0.avg) checks.push(['bad', `Moyenne à la baisse : ${p.ticker} est en perte (${pct(g0.ret, 1)}), le mandat interdit de renforcer.`]);
@@ -398,9 +424,10 @@ function viewOrder(el) {
       else if (v1.freeCash < p.strike * p.qty * p.mult) checks.push(['bad', `Put vendu non couvert par la trésorerie (il faudrait ${eur(p.strike * p.qty * p.mult)}).`]);
     }
     if (v1.freeCash < 0) checks.push(['bad', 'Trésorerie insuffisante après l\'ordre.']);
-    if (v1.exposureRatio > set.exposure_cap) checks.push(['warn', `L'exposition dépasserait le plafond de ${fmt(set.exposure_cap, 1)} x.`]);
+    if (v1.exposureRatio > set.exposure_cap) checks.push(v1.exposureRatio < v0.exposureRatio - 1e-6 ? ['ok', `L'exposition reste au-dessus du plafond de ${fmt(set.exposure_cap, 1)} x, mais cet ordre la réduit.`] : ['warn', `L'exposition dépasserait le plafond de ${fmt(set.exposure_cap, 1)} x.`]);
     if (!p.reason) checks.push(['warn', 'Ajoute une justification, elle part dans le journal des transactions.']);
-    if (!checks.length) checks.push(['ok', 'Ordre conforme au mandat.']);
+    if (!checks.some(c => c[0] !== 'ok') && !checks.length) checks.push(['ok', 'Ordre conforme au mandat.']);
+    else if (!checks.some(c => c[0] !== 'ok')) checks.push(['ok', 'Ordre conforme au mandat.']);
     showChecks(checks);
   }
   function showChecks(cs) {
@@ -423,13 +450,81 @@ function viewOrder(el) {
       }
       const p = current; if (!p || !(p.qty > 0)) return toast('Ordre incomplet');
       if (!p.reason) return toast('Ajoute une justification');
-      const { _greeks, ...row } = p;
+      if (btn.dataset.step !== 'recap') {
+        const verb = p.kind === 'stock' ? { long: 'Achat', sell: 'Vente', short: 'Vente à découvert' }[p.side] : (p.side === 'long' ? 'Achat' : 'Vente');
+        const unit = p.kind === 'stock' ? 'titres' : 'contrats'; const amt = p.kind === 'future' ? p.qty * p.mult * p.entry_price : p.qty * (p.kind === 'option' ? p.mult : 1) * p.entry_price / mkt.fx(p.currency);
+        const what = p.kind === 'option' ? `${p.opt_type === 'call' ? 'Call' : 'Put'} ${p.ticker} ${fmt(p.strike)}` : p.kind === 'future' ? p.name : p.name;
+        $('#recap').innerHTML = `<div class="recap"><div class="eyebrow">Récapitulatif</div><div class="line">${verb} de ${fmt(p.qty)} ${unit} ${esc(what)} à ${fmt(p.entry_price, 2)}, soit ${eur(amt, 2)}</div><div class="sub">Exécution au cours affiché, le ${frDate(p.open_date)}. ${p.kind === 'future' ? 'Aucun flux de trésorerie à l\'ouverture, marge bloquée.' : ''}</div><button class="btn ghost" id="back">Modifier</button></div>`;
+        $('#back').onclick = () => { $('#recap').innerHTML = ''; btn.dataset.step = ''; btn.textContent = 'Vérifier l\'ordre'; };
+        btn.dataset.step = 'recap'; btn.textContent = 'Confirmer l\'ordre'; return;
+      }
+      const { _greeks, held, ...row } = p;
       btn.disabled = true;
+      if (p.kind === 'stock' && p.side === 'sell') {
+        let left = p.qty;
+        const lots = store.data.positions.filter(x => x.status === 'open' && x.kind === 'stock' && x.ticker === p.ticker && x.side === 'long').sort((a, b) => (a.open_date || '').localeCompare(b.open_date || '') || a.id - b.id);
+        let res = 0;
+        for (const lot of lots) { if (left <= 1e-9) break; const q = Math.min(left, lot.qty); res += await closePosition(lot, q, p.entry_price, p.open_date, p.reason, mkt.fx(p.currency)); left -= q; }
+        toast(`Vente enregistrée, résultat ${sgnEur(res, 2)}`); location.hash = '#/positions'; posTab = 'closed'; return;
+      }
       await openPosition(row, mkt.fx(p.currency));
       toast('Ordre enregistré'); location.hash = '#/positions'; posTab = p.kind;
     } catch (e) { toast('Erreur : ' + e.message); btn.disabled = false; }
   };
   prefill(); refresh();
+}
+
+
+// ================= Fiche titre =================
+let titleRange = 252;
+function viewTitle(el) {
+  const { mkt, val, risk } = S;
+  const tk = params().get('tk') || 'TTE';
+  const ins = mkt.inst.get(tk);
+  if (!ins) { el.innerHTML = header('Titre introuvable', '') + '<div class="card"><div class="empty">Ce titre n\'est pas dans le vivier.</div></div>'; return; }
+  const ser = mkt.series.get(tk) || []; const last = mkt.spot(tk), prev = mkt.prevClose(tk);
+  const ch = prev ? last / prev - 1 : null;
+  const closes = ser.map(x => x.close); const yr = closes.slice(-253);
+  const hi = yr.length ? Math.max(...yr, last) : null, lo = yr.length ? Math.min(...yr, last) : null;
+  const y1 = yr.length > 1 ? last / yr[0] - 1 : null, m1 = closes.length > 22 ? last / closes[closes.length - 22] - 1 : null;
+  let info = risk.info[tk]; const r = mkt.returns(tk), rm = mkt.returns('SX5E');
+  if (!info && r && rm) { const mean = a => a.reduce((x, y) => x + y, 0) / a.length; const ma = mean(r), mb = mean(rm); let cab = 0, cbb = 0, caa = 0;
+    for (let i = 0; i < r.length; i++) { cab += (r[i] - ma) * (rm[i] - mb); cbb += (rm[i] - mb) ** 2; caa += (r[i] - ma) ** 2; }
+    info = { vol: Math.sqrt(caa / (r.length - 1) * C.DAYS), beta: cab / cbb }; }
+  const pos = C.groupStocks(val).find(x => x.ticker === tk && x.side === 'long');
+  const opts = val.options.filter(o => o.ticker === tk), futs = val.futures.filter(f => f.ticker === tk);
+  const al = C.alerts(S.data, mkt, val).find(a => a.ticker === tk);
+  const isIdx = ins.kind === 'index' || ins.kind === 'fx';
+  const kv = rows => `<div class="kv">${rows.map(([a, b, c = '']) => `<div>${a}</div><div class="${c}">${b}</div>`).join('')}</div>`;
+  el.innerHTML = header('', '') + `
+  <a href="#/positions" class="back">← Positions</a>
+  <div class="title-head enter-item">
+    ${logo(tk, 60)}
+    <div style="flex:1;min-width:220px"><h1>${esc(ins.name)}</h1><div class="sub">${esc(tk)}${ins.yahoo ? ' · ' + esc(ins.yahoo) : ''}${ins.sleeve ? ' · poche ' + esc(ins.sleeve.toLowerCase()) : ''}</div></div>
+    <div class="num" style="text-align:right"><div class="bigprice">${fmt(last, last < 10 ? 3 : 2)}${ins.currency === 'EUR' && !isIdx ? ' €' : ''}</div><div class="${tone(ch)}" style="font-size:13px;margin-top:6px">${ch == null ? '' : (ch > 0 ? '+' : '') + fmt(last - prev, 2) + ' (' + pct(ch, 2, true) + ') aujourd\'hui'}</div></div>
+    ${isIdx ? '' : `<div style="display:flex;gap:10px"><a class="btn buy big" href="#/ordre?tk=${encodeURIComponent(tk)}&side=long">Acheter</a><a class="btn big" href="#/ordre?tk=${encodeURIComponent(tk)}&side=sell">Vendre</a></div>`}
+  </div>
+  <div class="card" style="margin-bottom:16px"><header><div class="num" style="display:flex;gap:22px;font-size:13px;color:var(--ink-3)"><span>Sur 1 an <b class="${tone(y1)}">${pct(y1, 1, true)}</b></span><span>Sur 1 mois <b class="${tone(m1)}">${pct(m1, 1, true)}</b></span></div>
+    <div class="seg" id="tr">${[[21, '1M'], [63, '3M'], [126, '6M'], [252, '1A']].map(([n, l]) => `<button data-n="${n}" class="${n === titleRange ? 'on' : ''}">${l}</button>`).join('')}</div></header>
+    ${ser.length ? '<div class="chart" style="height:320px"><canvas id="tc"></canvas></div>' : '<div class="empty">Pas encore d\'historique : il arrive avec la prochaine mise à jour des cours.</div>'}</div>
+  <div class="grid g3">
+    <div class="card"><header><h2>Ma position</h2></header>${pos ? kv([['Quantité', fmt(pos.qty)], ['Prix moyen', fmt(pos.avg, 2)], ['Valeur', eur(pos.mv)], ['P&amp;L latent', sgnEur(pos.pnl) + ' (' + pct(pos.ret, 1, true) + ')', tone(pos.pnl)], ['Poids', pct(pos.weight, 1)]]) : '<div class="empty">Aucune action détenue sur ce titre.</div>'}</div>
+    <div class="card"><header><h2>Profil de risque</h2></header>${kv([['Volatilité annuelle', info ? pct(info.vol) : 'n.d.'], ['Bêta / EURO STOXX 50', info ? fmt(info.beta, 2) : 'n.d.'], ['Plus haut sur 1 an', fmt(hi, 2)], ['Plus bas sur 1 an', fmt(lo, 2)], ['Repli depuis le plus haut', pct(hi ? last / hi - 1 : null, 1), 'neg']])}</div>
+    <div class="card"><header><h2>Dérivés et règles</h2></header>
+      ${opts.map(o => `<div class="note">${o.side === 'long' ? 'Achat' : 'Vente'} ${fmt(o.qty)} ${o.opt_type === 'call' ? 'Call' : 'Put'} ${fmt(o.strike)}, échéance ${frDate(o.maturity)}. Valeur ${eur(o.mv)}, P&amp;L <span class="${tone(o.pnl)}">${sgnEur(o.pnl)}</span>.</div>`).join('')}
+      ${futs.map(f => `<div class="note">Future ${f.side === 'long' ? 'acheteur' : 'vendeur'} ${fmt(f.qty)} contrats, notionnel ${eur(f.notional)}.</div>`).join('')}
+      ${!opts.length && !futs.length ? '<div class="note">Aucune option ni aucun future ouvert sur ce titre.</div>' : ''}
+      ${al ? `<div class="kv" style="margin-top:10px"><div>Règle stop / objectif</div><div><span class="pill ${al.level}">${al.status}</span></div>${al.rule ? `<div>Stop</div><div>${fmt(al.stop, 2)}</div><div>Objectif</div><div>${fmt(al.target, 2)}</div>` : ''}</div>` : ''}
+    </div>
+  </div>`;
+  $$('#tr button').forEach(b => b.onclick = () => { titleRange = +b.dataset.n; render(); });
+  if (ser.length) {
+    const pts = ser.slice(-titleRange);
+    const sets = [{ label: ins.name, data: pts.map(x => x.close), fill: 'origin', backgroundColor: css('--accent-soft'), color: css('--c1') }];
+    if (pos) sets.push({ label: 'Prix moyen', data: pts.map(() => pos.avg), borderDash: [5, 4], borderWidth: 1.5, color: css('--c2') });
+    opts.forEach(o => sets.push({ label: `Strike ${o.opt_type === 'call' ? 'call' : 'put'} ${fmt(o.strike)}`, data: pts.map(() => o.strike), borderDash: [2, 4], borderWidth: 1.2, color: css('--neg') }));
+    lineChart($('#tc'), pts.map(x => frDate(x.d)), sets, { fmt: v => fmt(v, 2), yfmt: v => fmt(v, v < 10 ? 2 : 0) });
+  }
 }
 
 // ================= Risque =================
