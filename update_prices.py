@@ -28,6 +28,11 @@ def upsert(table, rows, conflict):
 
 
 instruments = [i for i in get('/instruments?select=ticker,yahoo&yahoo=not.is.null') if i['yahoo']]
+if os.environ.get('ONLY_24H'):  # passage horaire hors séance : crypto seulement (BTC-EUR, ETH-USD...)
+    instruments = [i for i in instruments if i['yahoo'].upper().endswith(('-EUR', '-USD'))]
+    print('Passage hors séance :', ', '.join(i['yahoo'] for i in instruments) or 'aucun actif 24h/24')
+    if not instruments:
+        sys.exit(0)
 counts = {r['ticker']: r['n'] for r in get('/price_counts?select=ticker,n')}
 
 quotes, prices, failed = [], [], []
