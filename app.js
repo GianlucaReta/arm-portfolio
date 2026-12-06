@@ -298,7 +298,7 @@ function viewOrder(el) {
       <label class="f">Échéance<input name="maturity" type="date" value="${nextExpiry()}"></label>
       <label class="f">Date<input name="date" type="date" value="${today}"></label>
       <label class="f full">Justification<textarea name="reason" placeholder="Pourquoi ce trade ?"></textarea></label></div>`,
-    new: `<p class="prose">Ajoute un titre au vivier. Ses cours (un an d'historique) arrivent au prochain passage de la mise à jour automatique, en général sous 15 minutes en séance. Le symbole se trouve sur Yahoo Finance : .PA pour Paris, .DE pour Xetra, .AS pour Amsterdam, .MI pour Milan.</p>
+    new: `<p class="prose">Ajoute un titre au vivier. Ses cours (un an d'historique) arrivent au prochain passage de la mise à jour automatique, en général sous 15 minutes en séance (du lundi au vendredi, 8h à 18h45). Le soir ou le week-end, lance-la à la main sur <a href="https://github.com/GianlucaReta/arm-portfolio/actions/workflows/prices.yml" target="_blank" rel="noopener">GitHub (Actions, Run workflow)</a>. Les titres déjà présents dans la liste n'ont besoin de rien. Le symbole se trouve sur Yahoo Finance : .PA pour Paris, .DE pour Xetra, .AS pour Amsterdam, .MI pour Milan.</p>
       <div class="form">
       <label class="f">Code interne<input name="ticker" placeholder="ex : AIR" style="text-transform:uppercase"></label>
       <label class="f">Nom<input name="name" placeholder="ex : Airbus"></label>
