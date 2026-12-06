@@ -1,5 +1,5 @@
 // ARM Portfolio Web : interface
-import * as C from './calc.js?v=3';
+import * as C from './calc.js?v=7';
 import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=6';
 
 // ---------- Outils d'affichage ----------
@@ -124,7 +124,7 @@ function lineChart(canvas, labels, sets, opts = {}) {
     options: {
       responsive: true, maintainAspectRatio: false, animation: opts.animate === false ? false : { duration: 900, easing: 'easeOutQuart' }, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: sets.length > 1, position: 'bottom', labels: { color: css('--ink-2'), boxWidth: 12, boxHeight: 2, font: { family: 'Inter', size: 12 } } },
-        tooltip: { callbacks: { label: c => `${c.dataset.label} : ${opts.fmt ? opts.fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y) : fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y, 2)}` } } },
+        tooltip: { filter: opts.tfilter, callbacks: { label: opts.label || (c => `${c.dataset.label} : ${opts.fmt ? opts.fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y) : fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y, 2)}`) } } },
       scales: {
         x: { grid: { display: false }, ticks: { color: ink3, maxTicksLimit: 8, font: { size: 11 } }, border: { color: line }, ...(opts.x || {}) },
         y: { grid: { color: line }, ticks: { color: ink3, font: { size: 11 }, callback: opts.yfmt || (v => fmt(v)) }, border: { display: false }, ...(opts.y || {}) },
@@ -480,6 +480,7 @@ function viewOrder(el) {
 
 // ================= Fiche titre =================
 let titleRange = 252;
+let titleMode = (() => { try { return localStorage.getItem('arm-chart') || 'line'; } catch (e) { return 'line'; } })();
 function viewTitle(el) {
   const { mkt, val, risk } = S;
   const tk = params().get('tk') || 'TTE';
@@ -508,7 +509,8 @@ function viewTitle(el) {
     ${isIdx ? '' : `<div style="display:flex;gap:10px"><a class="btn buy big" href="#/ordre?tk=${encodeURIComponent(tk)}&side=long">Acheter</a><a class="btn big" href="#/ordre?tk=${encodeURIComponent(tk)}&side=sell">Vendre</a></div>`}
   </div>
   <div class="card" style="margin-bottom:16px"><header><div class="num" style="display:flex;gap:22px;font-size:13px;color:var(--ink-3)"><span>Sur 1 an <b class="${tone(y1)}">${pct(y1, 1, true)}</b></span><span>Sur 1 mois <b class="${tone(m1)}">${pct(m1, 1, true)}</b></span></div>
-    <div class="seg" id="tr">${[[21, '1M'], [63, '3M'], [126, '6M'], [252, '1A']].map(([n, l]) => `<button data-n="${n}" class="${n === titleRange ? 'on' : ''}">${l}</button>`).join('')}</div></header>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg" id="tm">${[['line', 'Ligne'], ['candle', 'Bougies']].map(([k, l]) => `<button data-m="${k}" class="${k === titleMode ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg" id="tr">${[[21, '1M'], [63, '3M'], [126, '6M'], [252, '1A']].map(([n, l]) => `<button data-n="${n}" class="${n === titleRange ? 'on' : ''}">${l}</button>`).join('')}</div></div></header>
     ${ser.length ? '<div class="chart" style="height:320px"><canvas id="tc"></canvas></div>' : '<div class="empty">Pas encore d\'historique : il arrive avec la prochaine mise à jour des cours.</div>'}</div>
   <div class="grid g3">
     <div class="card"><header><h2>Ma position</h2></header>${pos ? kv([['Quantité', fmt(pos.qty)], ['Prix moyen', fmt(pos.avg, 2)], ['Valeur', eur(pos.mv)], ['P&amp;L latent', sgnEur(pos.pnl) + ' (' + pct(pos.ret, 1, true) + ')', tone(pos.pnl)], ['Poids', pct(pos.weight, 1)]]) : '<div class="empty">Aucune action détenue sur ce titre.</div>'}</div>
@@ -521,12 +523,31 @@ function viewTitle(el) {
     </div>
   </div>`;
   $$('#tr button').forEach(b => b.onclick = () => { titleRange = +b.dataset.n; render(); });
+  $$('#tm button').forEach(b => b.onclick = () => { titleMode = b.dataset.m; try { localStorage.setItem('arm-chart', titleMode); } catch (e) { } render(); });
   if (ser.length) {
     const pts = ser.slice(-titleRange);
-    const sets = [{ label: ins.name, data: pts.map(x => x.close), fill: 'origin', backgroundColor: css('--accent-soft'), color: css('--c1') }];
-    if (pos) sets.push({ label: 'Prix moyen', data: pts.map(() => pos.avg), borderDash: [5, 4], borderWidth: 1.5, color: css('--c2') });
-    opts.forEach(o => sets.push({ label: `Strike ${o.opt_type === 'call' ? 'call' : 'put'} ${fmt(o.strike)}`, data: pts.map(() => o.strike), borderDash: [2, 4], borderWidth: 1.2, color: css('--neg') }));
-    lineChart($('#tc'), pts.map(x => frDate(x.d)), sets, { fmt: v => fmt(v, 2), yfmt: v => fmt(v, v < 10 ? 2 : 0) });
+    const dec = last < 10 ? 3 : 2;
+    const refs = [];
+    if (pos) refs.push({ label: 'Prix moyen', data: pts.map(() => pos.avg), borderDash: [5, 4], borderWidth: 1.5, color: css('--c2') });
+    opts.forEach(o => refs.push({ label: `Strike ${o.opt_type === 'call' ? 'call' : 'put'} ${fmt(o.strike)}`, data: pts.map(() => o.strike), borderDash: [2, 4], borderWidth: 1.2, color: css('--neg') }));
+    const yRight = { position: 'right', grid: { color: css('--line') }, ticks: { color: css('--ink-3'), font: { size: 11 }, callback: v => fmt(v, v < 10 ? 2 : 0) }, border: { display: false } };
+    const ohlc = pts.filter(x => x.high != null && x.low != null && x.open != null).length;
+    if (titleMode === 'candle' && ohlc >= pts.length * 0.5) {
+      const up = css('--pos'), down = css('--neg');
+      const col = pts.map(x => x.open == null ? css('--ink-3') : x.close >= x.open ? up : down);
+      const sets = [
+        { type: 'bar', label: 'Mèche', data: pts.map(x => x.low == null ? null : [x.low, x.high]), backgroundColor: col, borderColor: col, borderWidth: 0, barThickness: 1.5, grouped: false, order: 2 },
+        { type: 'bar', label: ins.name, data: pts.map(x => x.open == null ? null : [Math.min(x.open, x.close), Math.max(x.open, x.close) + (x.open === x.close ? 1e-9 : 0)]), backgroundColor: col, borderColor: col, borderWidth: 0, barPercentage: 0.75, categoryPercentage: 0.9, grouped: false, minBarLength: 1, order: 1 },
+        ...refs.map(r => ({ type: 'line', pointRadius: 0, order: 0, ...r }))];
+      const cc = lineChart($('#tc'), pts.map(x => frDate(x.d)), sets, { type: 'bar', y: { ...yRight, beginAtZero: false },
+        tfilter: c => c.dataset.label !== 'Mèche', label: c => { if (c.dataset.type === 'line') return `${c.dataset.label} : ${fmt(c.parsed.y, dec)}`; const x = pts[c.dataIndex]; return [`Ouverture ${fmt(x.open, dec)}`, `Plus haut ${fmt(x.high, dec)}`, `Plus bas ${fmt(x.low, dec)}`, `Clôture ${fmt(x.close, dec)}`]; } });
+      cc.options.plugins.legend.labels.filter = l => l.text !== 'Mèche' && l.text !== ins.name; cc.options.plugins.legend.display = refs.length > 0; cc.update('none');
+      $('#tc').closest('.chart').insertAdjacentHTML('afterend', '<p class="legend-note">Bougie verte : clôture au-dessus de l\'ouverture. Rouge : en dessous. Les mèches montrent le plus haut et le plus bas de la séance.</p>');
+    } else {
+      const sets = [{ label: ins.name, data: pts.map(x => x.close), fill: 'origin', backgroundColor: css('--accent-soft'), color: css('--c1') }, ...refs];
+      lineChart($('#tc'), pts.map(x => frDate(x.d)), sets, { fmt: v => fmt(v, dec), y: yRight });
+      if (titleMode === 'candle') $('#tc').closest('.chart').insertAdjacentHTML('afterend', '<p class="legend-note">Les bougies arrivent avec la prochaine mise à jour des cours (ouverture, plus haut et plus bas). En attendant, la courbe des clôtures est affichée.</p>');
+    }
   }
 }
 

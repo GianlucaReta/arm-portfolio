@@ -34,19 +34,27 @@ if os.environ.get('ONLY_24H'):  # passage horaire hors séance : crypto seulemen
     if not instruments:
         sys.exit(0)
 counts = {r['ticker']: r['n'] for r in get('/price_counts?select=ticker,n')}
+try:  # titres dont l'historique n'a pas encore ouverture / plus haut / plus bas (bougies)
+    ohlc = {r['ticker']: r['n'] for r in get('/ohlc_counts?select=ticker,n')}
+except Exception:
+    ohlc = None
 
 quotes, prices, failed = [], [], []
 now = dt.datetime.now(dt.timezone.utc).isoformat()
 for ins in instruments:
     tk, sym = ins['ticker'], ins['yahoo']
-    period = '1y' if counts.get(tk, 0) < 200 else '10d'
+    period = '1y' if counts.get(tk, 0) < 200 or (ohlc is not None and ohlc.get(tk, 0) < 200) else '10d'
     try:
         h = yf.Ticker(sym).history(period=period, interval='1d', auto_adjust=False)
         h = h[h['Close'].notna()]
         if h.empty:
             failed.append(sym); continue
         for idx, r in h.iterrows():
-            prices.append({'ticker': tk, 'd': idx.date().isoformat(), 'close': round(float(r['Close']), 6)})
+            row = {'ticker': tk, 'd': idx.date().isoformat(), 'close': round(float(r['Close']), 6)}
+            for k, col in (('open', 'Open'), ('high', 'High'), ('low', 'Low')):
+                v = r.get(col)
+                row[k] = None if v is None or v != v else round(float(v), 6)  # v != v : NaN
+            prices.append(row)
         last = float(h['Close'].iloc[-1])
         prev = float(h['Close'].iloc[-2]) if len(h) > 1 else None
         quotes.append({'ticker': tk, 'price': round(last, 6), 'prev_close': prev and round(prev, 6), 'updated_at': now})

@@ -51,7 +51,7 @@ export function buildMarket(data) {
   const series = new Map();
   for (const p of data.prices) {
     if (!series.has(p.ticker)) series.set(p.ticker, []);
-    series.get(p.ticker).push({ d: p.d, close: +p.close });
+    series.get(p.ticker).push({ d: p.d, close: +p.close, open: p.open == null ? null : +p.open, high: p.high == null ? null : +p.high, low: p.low == null ? null : +p.low });
   }
   for (const s of series.values()) s.sort((a, b) => a.d < b.d ? -1 : 1);
   const quotes = new Map(data.quotes.map(q => [q.ticker, q]));
