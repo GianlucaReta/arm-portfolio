@@ -64,12 +64,14 @@ const logo = (tk, size = 34) => { let h = 0; for (const c of String(tk)) h = (h 
   return `<span class="logo" style="width:${size}px;height:${size}px;font-size:${Math.round(size / 3)}px;background:${LOGO[h % LOGO.length]}">${esc(String(tk).slice(0, 2))}</span>`; };
 const tkCell = (tk, name, extra = '') => `<a class="tkcell" href="#/titre?tk=${encodeURIComponent(tk)}">${logo(tk)}<span><span class="tk">${esc(tk)}${extra}</span><span class="nm">${esc(name)}</span></span></a>`;
 
+const lastPx = new Map();
 function renderTicker() {
   const el = $('#ticker'); if (!el || !S) return;
   const list = S.data.instruments.filter(i => i.selected !== false && S.mkt.spot(i.ticker)).sort((a, b) => (b.kind === 'index') - (a.kind === 'index') || a.ticker.localeCompare(b.ticker));
   const items = list.map(i => { const p = S.mkt.spot(i.ticker), pc = S.mkt.prevClose(i.ticker); const ch = pc ? p / pc - 1 : null;
     const label = i.kind === 'index' || i.kind === 'fx' ? i.name.replace(' (ETF EXSA)', '') : i.ticker;
-    return `<a class="tk-item" href="#/titre?tk=${encodeURIComponent(i.ticker)}"><b>${esc(label)}</b><span class="num">${fmt(p, p < 10 ? 3 : 2)}</span><span class="num ${tone(ch)}">${pct(ch, 2, true)}</span></a>`; }).join('');
+    const old = lastPx.get(i.ticker); lastPx.set(i.ticker, p); const fl = old != null && p !== old ? (p > old ? ' flash-up' : ' flash-down') : '';
+    return `<a class="tk-item${fl}" href="#/titre?tk=${encodeURIComponent(i.ticker)}"><b>${esc(label)}</b><span class="num">${fmt(p, p < 10 ? 3 : 2)}</span><span class="num ${tone(ch)}">${pct(ch, 2, true)}</span></a>`; }).join('');
   el.innerHTML = `<div class="tk-track" style="animation-duration:${Math.max(30, list.length * 3)}s">${items}${items}</div>`;
 }
 
@@ -122,7 +124,7 @@ function lineChart(canvas, labels, sets, opts = {}) {
     options: {
       responsive: true, maintainAspectRatio: false, animation: opts.animate === false ? false : { duration: 900, easing: 'easeOutQuart' }, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: sets.length > 1, position: 'bottom', labels: { color: css('--ink-2'), boxWidth: 12, boxHeight: 2, font: { family: 'Inter', size: 12 } } },
-        tooltip: { callbacks: { label: c => `${c.dataset.label} : ${opts.fmt ? opts.fmt(c.parsed.y ?? c.parsed.x) : fmt(c.parsed.y, 2)}` } } },
+        tooltip: { callbacks: { label: c => `${c.dataset.label} : ${opts.fmt ? opts.fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y) : fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y, 2)}` } } },
       scales: {
         x: { grid: { display: false }, ticks: { color: ink3, maxTicksLimit: 8, font: { size: 11 } }, border: { color: line }, ...(opts.x || {}) },
         y: { grid: { color: line }, ticks: { color: ink3, font: { size: 11 }, callback: opts.yfmt || (v => fmt(v)) }, border: { display: false }, ...(opts.y || {}) },
@@ -548,9 +550,9 @@ function viewRisk(el) {
     ${kpi('VaR 99 % historique', eur(r.hist.var99), 'réévaluation complète')}
     ${kpi('VaR 99 % Monte Carlo', eur(r.mc.var99), `${fmt(r.mc.sims)} tirages`)}
   </div>
-  <div class="grid g2">
+  <div class="grid g21">
     <div class="card"><header><h2>Comparaison des méthodes</h2><p>portefeuille complet</p></header><div class="tbl"><table>
-      <thead><tr><th></th><th class="n">Paramétrique actions</th><th class="n">Paramétrique total</th><th class="n">Historique</th><th class="n">Monte Carlo</th></tr></thead>
+      <thead><tr><th></th><th class="n">Param. actions</th><th class="n">Param. total</th><th class="n">Historique</th><th class="n">Monte Carlo</th></tr></thead>
       <tbody>${rows.map(([l, k]) => `<tr><td style="white-space:nowrap">${l}</td><td class="n">${eur(r.stocksOnly[k])}</td><td class="n">${eur(r.total[k])}</td><td class="n">${eur(r.hist[k])}</td><td class="n">${eur(r.mc[k])}</td></tr>`).join('')}</tbody></table></div>
       <p class="prose" style="margin-top:12px">La méthode paramétrique suppose des rendements normaux et traite les options par leur delta. Les méthodes historique et Monte Carlo réévaluent chaque option en Black-Scholes, ce qui capte la convexité.</p></div>
     <div class="card"><header><h2>Distribution Monte Carlo du P&amp;L à 1 jour</h2><p>la ligne marque la VaR 99 %</p></header><div class="chart"><canvas id="mc"></canvas></div></div>

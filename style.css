@@ -202,3 +202,8 @@ textarea { resize: vertical; min-height: 72px; }
   .kpi.hero { grid-column: 1 / -1; } .kpi.hero .v { font-size: 38px; }
   .form { grid-template-columns: 1fr; }
 }
+
+@keyframes flashUp { 0%,40% { background: rgba(29,115,72,.28); } 100% { background: transparent; } }
+@keyframes flashDown { 0%,40% { background: rgba(176,48,42,.28); } 100% { background: transparent; } }
+.tk-item.flash-up { animation: flashUp 2.5s ease-out; border-radius: 6px; }
+.tk-item.flash-down { animation: flashDown 2.5s ease-out; border-radius: 6px; }
