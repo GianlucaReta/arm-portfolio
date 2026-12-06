@@ -1,6 +1,7 @@
 // ARM Portfolio Web : interface
 import * as C from './calc.js?v=7';
-import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=6';
+import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=8';
+import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=8';
 
 // ---------- Outils d'affichage ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -9,15 +10,15 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const nf = {};
 const fmt = (x, d = 0, o = {}) => {
   if (x == null || !isFinite(x)) return '';
-  const k = d + JSON.stringify(o); nf[k] ||= new Intl.NumberFormat('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d, ...o });
+  const k = LANG + d + JSON.stringify(o); nf[k] ||= new Intl.NumberFormat(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d, ...o });
   return nf[k].format(x);
 };
 const eur = (x, d = 0) => (x == null || !isFinite(x)) ? '' : fmt(x, d) + ' €';
 const pct = (x, d = 1, sign = false) => (x == null || !isFinite(x)) ? '' : (sign && x > 0 ? '+' : '') + fmt(x * 100, d) + ' %';
 const sgnEur = (x, d = 0) => (x > 0 ? '+' : '') + eur(x, d);
 const tone = x => x > 0 ? 'pos' : x < 0 ? 'neg' : '';
-const frDate = s => s ? new Date(s.length <= 10 ? s + 'T12:00:00' : s).toLocaleDateString('fr-FR') : '';
-const frDateTime = s => s ? new Date(s).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+const frDate = s => s ? new Date(s.length <= 10 ? s + 'T12:00:00' : s).toLocaleDateString(LOC()) : '';
+const frDateTime = s => s ? new Date(s).toLocaleString(LOC(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const toast = msg => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3500); };
 
@@ -82,19 +83,35 @@ function renderNav() {
   $('#mnav').innerHTML = ROUTES.filter(x => !x[4]).map(([k, label]) => `<a href="#/${k}" class="${k === r ? 'on' : ''}">${label}</a>`).join('');
   const u = store.user;
   renderTicker();
+  const name = store.memberName || (u ? u.email.split('@')[0] : '');
   $('#foot').innerHTML = `
-    ${store.mode === 'demo' ? '<span class="pill warn">Mode démo</span>' : u ? `<div class="me"><span class="avatar">${esc(u.email.slice(0, 2).toUpperCase())}</span><span><b>${esc(u.email.split('@')[0])}</b><span>${store.member ? 'Membre du groupe' : 'Lecture seule'}</span></span></div>` : '<span class="pill">Lecture seule</span>'}
+    ${store.mode === 'demo' ? '<span class="pill warn">Mode démo</span>' : u ? `<div class="me"><span class="avatar">${esc(name.slice(0, 1).toUpperCase())}</span><span><b data-notr>${esc(name)}</b><span>${store.member ? 'Membre du groupe' : 'Lecture seule'}</span></span></div>` : '<span class="pill">Lecture seule</span>'}
     ${store.mode === 'live' ? (u ? '<button class="btn sm" id="logout">Se déconnecter</button>' : '<button class="btn sm" id="login">Connexion du groupe</button>') : ''}
-    <button class="btn sm" id="theme">${(document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre'}</button>
-    <span>ESSCA, M2 Banque et Risque</span>`;
+    <button class="btn sm" id="prefs"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Réglages</button>`;
   $('#login')?.addEventListener('click', loginModal);
   $('#logout')?.addEventListener('click', async () => { await signOut(); toast('Déconnecté'); });
-  $('#theme').addEventListener('click', () => {
-    const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    const next = cur === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('arm-theme', next); } catch (e) { }
+  $('#prefs').addEventListener('click', prefsModal);
+}
+
+// ---------- Réglages : langue et thème ----------
+function prefsModal() {
+  const theme = document.documentElement.dataset.theme || 'auto';
+  const m = document.createElement('div'); m.className = 'modal';
+  const opt = (name, v, label, cur) => `<label class="choice"><input type="radio" name="${name}" value="${v}" ${v === cur ? 'checked' : ''}><span>${label}</span></label>`;
+  m.innerHTML = `<div class="box"><h2>Réglages</h2>
+    <div class="prefs"><div class="l">Langue</div><div class="choices">${opt('lang', 'fr', 'Français', LANG)}${opt('lang', 'en', 'English', LANG)}</div>
+    <div class="l">Thème</div><div class="choices">${opt('theme', 'light', 'Clair', theme)}${opt('theme', 'dark', 'Sombre', theme)}${opt('theme', 'auto', 'Automatique', theme)}</div></div>
+    <p class="muted" style="font-size:12px;margin:14px 0 0">Ces réglages sont propres à ce navigateur.</p>
+    <div class="actions"><button class="btn primary" id="px">Fermer</button></div></div>`;
+  document.body.appendChild(m);
+  $('#px', m).onclick = () => m.remove();
+  m.addEventListener('click', e => { if (e.target === m) m.remove(); });
+  $$('input[name=theme]', m).forEach(i => i.onchange = () => {
+    if (i.value === 'auto') { delete document.documentElement.dataset.theme; try { localStorage.removeItem('arm-theme'); } catch (e) { } }
+    else { document.documentElement.dataset.theme = i.value; try { localStorage.setItem('arm-theme', i.value); } catch (e) { } }
     render();
   });
+  $$('input[name=lang]', m).forEach(i => i.onchange = () => { if (i.value === LANG) return; setLang(i.value); location.reload(); });
 }
 
 let charts = [];
@@ -120,7 +137,7 @@ function lineChart(canvas, labels, sets, opts = {}) {
   const ink3 = css('--ink-3'), line = css('--line');
   const ch = new Chart(canvas, {
     type: opts.type || 'line', plugins: opts.plugins || [],
-    data: { labels, datasets: sets.map((s, i) => ({ borderWidth: 2, pointRadius: 0, tension: 0.15, borderColor: s.color || css('--c' + (i + 1)), backgroundColor: s.fill || s.color || css('--c' + (i + 1)), ...s })) },
+    data: { labels: labels.map(l => typeof l === 'string' ? tr(l) : l), datasets: sets.map((s, i) => ({ borderWidth: 2, pointRadius: 0, tension: 0.15, borderColor: s.color || css('--c' + (i + 1)), backgroundColor: s.fill || s.color || css('--c' + (i + 1)), ...s, label: tr(s.label) })) },
     options: {
       responsive: true, maintainAspectRatio: false, animation: opts.animate === false ? false : { duration: 900, easing: 'easeOutQuart' }, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: sets.length > 1, position: 'bottom', labels: { color: css('--ink-2'), boxWidth: 12, boxHeight: 2, font: { family: 'Inter', size: 12 } } },
@@ -730,7 +747,7 @@ function viewMandate(el) {
 // ================= Hypothèses =================
 function viewAssumptions(el) {
   const sec = (t, items) => `<div class="card"><header><h2>${t}</h2></header><div class="kv">${items.map(([a, b]) => `<div>${a}</div><div style="text-align:left;font-weight:400;color:var(--ink-2)">${b}</div>`).join('')}</div></div>`;
-  const can = store.member, note = S.data.notes?.find(n => n.key === 'hypotheses');
+  const can = store.member, note = S.data.notes?.find(n => n.key === nk('hypotheses'));
   if (note && !editing.hypotheses) {
     el.innerHTML = header('Hypothèses de modélisation', 'Reprises de l\'onglet ASSUMPTIONS, adaptées à la version web', can ? '<button class="btn" data-edit="hypotheses">Modifier</button>' : '') + `<div class="grid g2">${parseHyp(note.body).map(([t, it]) => sec(t, it.map(([a, b]) => [esc(a), esc(b)]))).join('')}</div>${noteMeta(note)}`;
     bindNote('hypotheses'); return;
@@ -760,6 +777,7 @@ const SET_INFO = {
   sell_target: ['Objectif de gain par titre', 'Gain depuis le prix moyen à partir duquel on prend ses bénéfices', '%', 7],
 };
 const editing = {};
+const nk = key => LANG === 'en' ? key + '_en' : key; // le texte anglais est une note à part
 const MANDAT_DEFAULT = () => [...document.querySelectorAll('#mandat-default p')].map(p => p.textContent).join('\n\n');
 function hypText() { // texte par défaut des hypothèses, lu depuis la page affichée
   return [...document.querySelectorAll('#view .card')].map(c => '## ' + c.querySelector('h2').textContent + '\n' + [...c.querySelectorAll('.kv > div:nth-child(odd)')].map(a => a.textContent + ' : ' + a.nextElementSibling.textContent).join('\n')).join('\n\n');
@@ -779,11 +797,11 @@ function noteEditor(key, text) {
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" data-save="${key}">Enregistrer</button><button class="btn" data-cancel="${key}">Annuler</button></div>`;
 }
 function noteCard(key, title, can) {
-  const n = S.data.notes?.find(x => x.key === key);
+  const n = S.data.notes?.find(x => x.key === nk(key));
   const tools = can && !editing[key] ? `<button class="btn sm" data-edit="${key}">Modifier</button>` : '';
   let body;
   if (editing[key]) body = noteEditor(key, n ? n.body : '');
-  else if (n) body = `<div class="prose">${n.body.split(/\n\s*\n/).map(p => { const m = p.trim().match(/^([A-ZÀ-Ý][^\s.]{1,30}\.)\s(.*)$/s); return `<p>${m ? `<b>${esc(m[1])}</b> ${esc(m[2])}` : esc(p.trim())}</p>`; }).join('')}</div>${noteMeta(n)}`;
+  else if (n) body = `<div class="prose" data-notr>${n.body.split(/\n\s*\n/).map(p => { const m = p.trim().match(/^([A-ZÀ-Ý][^\s.]{1,30}\.)\s(.*)$/s); return `<p>${m ? `<b>${esc(m[1])}</b> ${esc(m[2])}` : esc(p.trim())}</p>`; }).join('')}</div>${noteMeta(n)}`;
   else body = '<div class="prose" id="mandat-default-slot"></div>';
   return `<div class="card"><header><h2>${title}</h2>${tools}</header>${body}</div>`;
 }
@@ -791,14 +809,14 @@ function bindNote(key) {
   const slot = $('#mandat-default-slot');
   if (key === 'mandat' && slot) { const hid = slot.closest('.card').nextElementSibling; hid.id = 'mandat-default'; slot.innerHTML = hid.innerHTML; }
   $$(`[data-edit="${key}"]`).forEach(b => b.onclick = () => {
-    if (!S.data.notes?.find(n => n.key === key)) editing['_' + key] = key === 'mandat' ? MANDAT_DEFAULT() : hypText();
+    if (!S.data.notes?.find(n => n.key === nk(key))) editing['_' + key] = key === 'mandat' ? MANDAT_DEFAULT() : hypText();
     editing[key] = true; render();
     const t = $('#note-' + key); if (t && !t.value && editing['_' + key]) t.value = editing['_' + key];
   });
   $$(`[data-cancel="${key}"]`).forEach(b => b.onclick = () => { editing[key] = false; render(); });
   $$(`[data-save="${key}"]`).forEach(b => b.onclick = async () => {
     const body = $('#note-' + key).value.trim(); if (!body) return toast('Le texte est vide');
-    try { b.disabled = true; await upsert('notes', { key, body, updated_at: new Date().toISOString(), updated_by: store.user?.email || null });
+    try { b.disabled = true; await upsert('notes', { key: nk(key), body, updated_at: new Date().toISOString(), updated_by: store.user?.email || null });
       editing[key] = false; render(); toast('Texte enregistré'); }
     catch (e) { b.disabled = false; toast('Erreur : ' + e.message + (/notes/.test(e.message) ? ' (table notes à créer dans Supabase)' : '')); }
   });
@@ -820,6 +838,7 @@ function loginModal() {
 // ---------- Démarrage ----------
 (async function start() {
   try { const t = localStorage.getItem('arm-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) { }
+  setLang(LANG); startObserver(); translatePage();
   try { await init(); } catch (e) { $('#view').innerHTML = `<div class="banner">Impossible de charger les données : ${esc(e.message)}</div>`; return; }
   compute();
   render();

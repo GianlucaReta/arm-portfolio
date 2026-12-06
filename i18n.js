@@ -1,0 +1,51 @@
+// ARM Portfolio Web : langue de l'interface (français par défaut, anglais en option)
+// Principe : l'interface est écrite en français ; en anglais, chaque texte affiché est traduit
+// à la volée grâce au dictionnaire en.js (les nombres variables sont remplacés par {0}, {1}...).
+import { EN, EN_RX } from './en.js?v=8';
+
+export let LANG = (() => { try { return localStorage.getItem('arm-lang') === 'en' ? 'en' : 'fr'; } catch (e) { return 'fr'; } })();
+export const LOC = () => (LANG === 'en' ? 'en-GB' : 'fr-FR');
+export function setLang(l) { LANG = l === 'en' ? 'en' : 'fr'; try { localStorage.setItem('arm-lang', LANG); } catch (e) { } document.documentElement.lang = LANG; }
+
+const NUM = /[-+−]?\d(?:[\d  ,.]|\s(?=\d{3}(?!\d)))*/g;
+const TPL = new Map(Object.entries(EN));
+const RX = EN_RX.map(([p, r]) => [new RegExp(p, 's'), r]);
+
+// traduit une chaîne entière (les espaces autour sont conservés)
+export function tr(s) {
+  if (globalThis.__TRLOG && s != null) globalThis.__TRLOG.add(String(s)); // collecte des textes (outil de traduction)
+  if (LANG !== 'en' || s == null) return s;
+  const str = String(s); const t = str.trim(); if (!t || !/[A-Za-zÀ-ÿ]/.test(t)) return str;
+  let out = TPL.get(t);
+  if (out == null) {
+    const nums = []; const key = t.replace(NUM, m => `{${nums.push(m) - 1}}`);
+    const tpl = nums.length ? TPL.get(key) : null;
+    if (tpl == null) {
+      for (const [re, rep] of RX) if (re.test(t)) { out = t.replace(re, (...m) => rep.replace(/\$(\d)/g, (_, k) => m[+k] ?? '')); break; }
+      if (out == null) return str;
+      return str.replace(t, out);
+    }
+    out = tpl.replace(/\{(\d+)\}/g, (_, i) => nums[+i] ?? '');
+  }
+  return str.replace(t, out);
+}
+
+const ATTRS = ['placeholder', 'title', 'aria-label'];
+function walk(root) {
+  if (LANG !== 'en' || !root) return;
+  if (root.nodeType === 3) { const v = tr(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; return; }
+  if (root.nodeType !== 1 || root.closest?.('[data-notr], textarea, script, style')) return;
+  for (const a of ATTRS) if (root.hasAttribute?.(a)) { const v = tr(root.getAttribute(a)); if (v !== root.getAttribute(a)) root.setAttribute(a, v); }
+  const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => n.nodeType === 1 && n.matches('[data-notr], textarea, script, style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  let n; while ((n = it.nextNode())) {
+    if (n.nodeType === 3) { const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+    else for (const a of ATTRS) if (n.hasAttribute(a)) { const v = tr(n.getAttribute(a)); if (v !== n.getAttribute(a)) n.setAttribute(a, v); }
+  }
+}
+export function translatePage() { walk(document.body); }
+let obs;
+export function startObserver() {
+  if (obs) return;
+  obs = new MutationObserver(list => { if (LANG !== 'en') return; for (const m of list) { if (m.type === 'characterData') walk(m.target); else m.addedNodes.forEach(walk); } });
+  obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+}

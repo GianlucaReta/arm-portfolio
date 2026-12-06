@@ -55,10 +55,11 @@ export async function init() {
 }
 
 async function setUser(user) {
-  store.user = user; store.member = false;
+  store.user = user; store.member = false; store.memberName = null;
   if (user) {
-    const { data } = await store.sb.from('members').select('email').limit(1);
+    const { data } = await store.sb.from('members').select('*').limit(1);
     store.member = !!(data && data.length);
+    store.memberName = data?.[0]?.first_name || null;
   }
 }
 
