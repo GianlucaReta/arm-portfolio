@@ -1,6 +1,6 @@
 // ARM Portfolio Web : interface
-import * as C from './calc.js';
-import { store, init, signIn, signOut, openPosition, closePosition, addInstrument, upsert, update } from './data.js';
+import * as C from './calc.js?v=3';
+import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=3';
 
 // ---------- Outils d'affichage ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -463,8 +463,9 @@ function viewOrder(el) {
       if (p.kind === 'stock' && p.side === 'sell') {
         let left = p.qty;
         const lots = store.data.positions.filter(x => x.status === 'open' && x.kind === 'stock' && x.ticker === p.ticker && x.side === 'long').sort((a, b) => (a.open_date || '').localeCompare(b.open_date || '') || a.id - b.id);
-        let res = 0;
-        for (const lot of lots) { if (left <= 1e-9) break; const q = Math.min(left, lot.qty); res += await closePosition(lot, q, p.entry_price, p.open_date, p.reason, mkt.fx(p.currency)); left -= q; }
+        const parts = [];
+        for (const lot of lots) { if (left <= 1e-9) break; const q = Math.min(left, lot.qty); parts.push(await closePosition(lot, q, p.entry_price, p.open_date, p.reason, mkt.fx(p.currency), false)); left -= q; }
+        const res = await logTrade(parts);
         toast(`Vente enregistrée, résultat ${sgnEur(res, 2)}`); location.hash = '#/positions'; posTab = 'closed'; return;
       }
       await openPosition(row, mkt.fx(p.currency));
@@ -534,7 +535,7 @@ function viewRisk(el) {
   const rows = [['VaR 95 % à 1 jour', 'var95'], ['VaR 99 % à 1 jour', 'var99'], ['VaR 99 % à 10 jours', 'var99_10'], ['Expected Shortfall 95 %', 'es95'], ['Expected Shortfall 99 %', 'es99']];
   const held = r.tickers.filter(t => r.contrib.find(c => c.ticker === t));
   const corrT = r.tickers.filter(t => t !== 'SX5E' || true);
-  const heat = c => { const a = Math.min(1, Math.abs(c)); return c >= 0 ? `background:rgba(31,79,209,${a * 0.55});${a > .6 ? 'color:#fff' : ''}` : `background:rgba(194,54,43,${a * 0.55});${a > .6 ? 'color:#fff' : ''}`; };
+  const heat = c => { const a = Math.min(1, Math.abs(c)); return c >= 0 ? `background:rgba(169,130,74,${a * 0.6});${a > .6 ? 'color:#fff' : ''}` : `background:rgba(176,48,42,${a * 0.5});${a > .6 ? 'color:#fff' : ''}`; };
   const stocksHeld = [...new Set(val.stocks.filter(s => s.ticker !== 'ERNX').map(s => s.ticker))];
   const mv = C.minVariance(mkt, stocksHeld);
   el.innerHTML = header('Risque et VaR', `${r.obs} rendements quotidiens, calendrier de l'EURO STOXX 50`) + `
@@ -743,6 +744,8 @@ function loginModal() {
   // photo quotidienne, comme Workbook_Open dans l'Excel
   if (store.mode === 'live' && store.member) {
     const day = new Date().getDay();
-    if (day > 0 && day < 6) upsert('history', C.snapshotRow(S.data, S.mkt, S.val, S.risk)).catch(() => { });
+    const row = C.snapshotRow(S.data, S.mkt, S.val, S.risk);
+    const done = (store.data.history || []).some(h => h.d === row.d);
+    if (day > 0 && day < 6 && !done) upsert('history', row).catch(e => console.warn('Photo du jour non enregistrée', e));
   }
 })();

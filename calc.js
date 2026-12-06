@@ -173,7 +173,7 @@ export function riskModel(data, mkt, val, { sims = 10000, seed = 42 } = {}) {
   const iM = tickers.indexOf('SX5E');
   const vol = tickers.map((_, i) => Math.sqrt(cov[i][i]));
   const beta = tickers.map((_, i) => cov[i][iM] / cov[iM][iM]);
-  const corr = cov.map((row, i) => row.map((c, j) => c / (vol[i] * vol[j])));
+  const corr = cov.map((row, i) => row.map((c, j) => (vol[i] * vol[j] > 0 ? c / (vol[i] * vol[j]) : (i === j ? 1 : 0))));
   const info = Object.fromEntries(tickers.map((tk, i) => [tk, { vol: vol[i] * Math.sqrt(DAYS), dvol: vol[i], beta: beta[i] }]));
 
   const quad = e => { let s = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) s += e[i] * cov[i][j] * e[j]; return Math.sqrt(Math.max(s, 0)); };

@@ -45,7 +45,9 @@ export async function init() {
       store.error = e.message || String(e);
     }
   }
-  const snap = await (await fetch('data/snapshot.json', { cache: 'no-store' })).json();
+  let snap;
+  try { const r = await fetch('data/snapshot.json', { cache: 'no-store' }); if (!r.ok) throw new Error(); snap = await r.json(); }
+  catch (e) { throw new Error('la base de données ne répond pas pour le moment. Réessaie dans quelques minutes.'); }
   store.mode = 'demo';
   store.data = Object.fromEntries(TABLES.map(t => [t, snap[t] || []]));
   store.generated = snap.generated;
@@ -116,6 +118,16 @@ export async function upsert(table, row) {
 }
 export { update };
 
+// Une seule ligne de transaction pour une vente qui solde plusieurs lots (FIFO)
+export async function logTrade(parts) {
+  if (!parts.length) return 0;
+  const qty = parts.reduce((t, x) => t + x.qty, 0), realised = parts.reduce((t, x) => t + x.realised, 0);
+  const amount = parts.reduce((t, x) => t + x.amount, 0);
+  await insert('transactions', { ...parts[0], qty, amount, realised, position_id: parts[parts.length - 1].position_id });
+  store.emit('positions');
+  return realised;
+}
+
 const by = () => store.user?.email || (store.mode === 'demo' ? 'démo' : null);
 
 // Ouverture d'une position (action, option ou future) avec sa ligne de transaction
@@ -135,7 +147,7 @@ export async function openPosition(p, fx = 1) {
 }
 
 // Clôture totale ou partielle : la partie clôturée devient une ligne fermée, le reste reste ouvert
-export async function closePosition(pos, qty, price, date, reason, fx = 1) {
+export async function closePosition(pos, qty, price, date, reason, fx = 1, log = true) {
   const s = pos.side === 'short' ? -1 : 1;
   const mult = pos.kind === 'stock' ? 1 / fx : pos.mult;
   const realised = s * (price - pos.entry_price) * qty * mult;
@@ -155,8 +167,10 @@ export async function closePosition(pos, qty, price, date, reason, fx = 1) {
   }
   const verb = pos.kind === 'stock' ? (s > 0 ? 'SELL' : 'BUY BACK')
     : (s > 0 ? 'SELL' : 'BUY BACK') + (pos.kind === 'option' ? ' OPTION' : ' FUTURE');
-  await insert('transactions', { d: date, type: verb, ticker: pos.ticker, name: pos.name, qty, price, amount, realised,
-    reason: reason || null, position_id: closedId, created_by: by() });
+  const tx = { d: date, type: verb, ticker: pos.ticker, name: pos.name, qty, price, amount, realised,
+    reason: reason || null, position_id: closedId, created_by: by() };
+  if (!log) return tx; // l'appelant enregistre une transaction groupée
+  await insert('transactions', tx);
   store.emit('positions');
   return realised;
 }
