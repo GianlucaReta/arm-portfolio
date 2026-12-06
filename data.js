@@ -36,7 +36,7 @@ export async function init() {
       store.data = Object.fromEntries(entries);
       const { data: { session } } = await store.sb.auth.getSession();
       await setUser(session?.user || null);
-      store.sb.auth.onAuthStateChange((_e, s) => setUser(s?.user || null).then(() => store.emit('auth')));
+      store.sb.auth.onAuthStateChange((_e, s) => { setTimeout(() => setUser(s?.user || null).then(() => store.emit('auth')), 0); });
       subscribe();
       setInterval(refreshQuotes, 60000); // filet de sécurité si le temps réel décroche
       return;
