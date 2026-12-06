@@ -2,8 +2,8 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SCHEMA } from './config.js';
 const SCHEMA = SUPABASE_SCHEMA || 'public';
 
-const TABLES = ['instruments', 'prices', 'quotes', 'positions', 'transactions', 'history', 'settings'];
-const KEYS = { instruments: 'ticker', quotes: 'ticker', history: 'd', settings: 'key', prices: null };
+const TABLES = ['instruments', 'prices', 'quotes', 'positions', 'transactions', 'history', 'settings', 'notes'];
+const KEYS = { instruments: 'ticker', quotes: 'ticker', history: 'd', settings: 'key', notes: 'key', prices: null };
 
 export const store = {
   mode: 'demo', sb: null, user: null, member: false,
@@ -18,13 +18,13 @@ async function fetchAll(table, order) {
     let q = store.sb.from(table).select('*').range(from, from + step - 1);
     if (order) q = q.order(order[0], { ascending: true }).order(order[1] || order[0], { ascending: true });
     const { data, error } = await q;
-    if (error) throw error;
+    if (error) { if (table === 'notes') return out; throw error; } // notes : facultative
     out.push(...data);
     if (data.length < step) break;
   }
   return out;
 }
-const ORDER = { prices: ['ticker', 'd'], positions: ['id'], transactions: ['id'], history: ['d'], instruments: ['ticker'], quotes: ['ticker'], settings: ['key'] };
+const ORDER = { prices: ['ticker', 'd'], positions: ['id'], transactions: ['id'], history: ['d'], instruments: ['ticker'], quotes: ['ticker'], settings: ['key'], notes: ['key'] };
 
 export async function init() {
   if (SUPABASE_URL && SUPABASE_ANON_KEY) {

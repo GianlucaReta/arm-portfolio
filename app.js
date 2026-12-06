@@ -1,6 +1,6 @@
 // ARM Portfolio Web : interface
 import * as C from './calc.js?v=3';
-import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=3';
+import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=6';
 
 // ---------- Outils d'affichage ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -141,7 +141,7 @@ function viewDashboard(el) {
   const groups = C.groupStocks(val);
   const hist = data.history;
   const capPct = mand.exposureRatio / mand.cap;
-  el.innerHTML = header('Tableau de bord', `Capital de départ ${eur(val.set.initial_capital)}, valorisation au ${frDate(val.asOf)}`) + `
+  el.innerHTML = header('Tableau de bord', '') + `
   <div class="kpis">
     <div class="kpi hero"><div class="l">Valeur du portefeuille</div><div class="v">${eur(val.total)}</div><div class="s"><span class="${tone(val.ret)}"><b>${pct(val.ret, 2, true)}</b> depuis l'origine</span>&nbsp;&nbsp;·&nbsp;&nbsp;plus haut ${eur(mand.hwm)}</div></div>
     ${kpi('Résultat du jour (actions)', sgnEur(val.dayPnL), 'variation depuis la clôture de la veille', tone(val.dayPnL))}
@@ -150,7 +150,7 @@ function viewDashboard(el) {
     ${kpi('VaR 99 % à 1 jour', eur(risk.total.var99), `${pct(risk.total.var99 / val.total)} de la valeur, dérivés inclus`)}
   </div>
   <div class="grid g21">
-    <div class="card"><header><h2>Performance comparée</h2><p>base 100 au ${frDate(hist[0]?.d)}</p></header><div class="chart"><canvas id="perf"></canvas></div></div>
+    <div class="card"><header><h2>Performance comparée</h2><p>100 = valeur au ${frDate(hist[0]?.d)}, début du suivi</p></header><div class="chart"><canvas id="perf"></canvas></div></div>
     <div class="card"><header><h2>Budget de risque</h2><span class="pill ${mand.level}" title="${esc(mand.status)}">${mand.level === 'ok' ? 'Mandat respecté' : esc(mand.status.split(' :')[0].toLowerCase().replace(/^./, c => c.toUpperCase()))}</span></header>
       <div class="kv">
         <div>Plus haut historique</div><div>${eur(mand.hwm)}</div>
@@ -261,7 +261,7 @@ function closeModal(id) {
   $('#ok', m).onclick = async () => {
     const q = +$('#cq', m).value, c = +$('#cp', m).value;
     if (!(q > 0 && q <= p.qty + 1e-9) || !(c >= 0)) return toast('Quantité ou prix invalide');
-    if (!$('#cj', m).value.trim()) return toast('Ajoute une justification');
+    if (!$('#cj', m).value.trim()) return toast('Justification requise');
     try {
       const orig = store.data.positions.find(x => x.id === id);
       const r = await closePosition(orig, q, c, $('#cd', m).value, $('#cj', m).value.trim(), mkt.fx(p.currency));
@@ -427,7 +427,7 @@ function viewOrder(el) {
     }
     if (v1.freeCash < 0) checks.push(['bad', 'Trésorerie insuffisante après l\'ordre.']);
     if (v1.exposureRatio > set.exposure_cap) checks.push(v1.exposureRatio < v0.exposureRatio - 1e-6 ? ['ok', `L'exposition reste au-dessus du plafond de ${fmt(set.exposure_cap, 1)} x, mais cet ordre la réduit.`] : ['warn', `L'exposition dépasserait le plafond de ${fmt(set.exposure_cap, 1)} x.`]);
-    if (!p.reason) checks.push(['warn', 'Ajoute une justification, elle part dans le journal des transactions.']);
+    if (!p.reason) checks.push(['warn', 'Justification requise : elle est consignée au journal des transactions.']);
     if (!checks.some(c => c[0] !== 'ok') && !checks.length) checks.push(['ok', 'Ordre conforme au mandat.']);
     else if (!checks.some(c => c[0] !== 'ok')) checks.push(['ok', 'Ordre conforme au mandat.']);
     showChecks(checks);
@@ -451,7 +451,7 @@ function viewOrder(el) {
         toast(`${tk} ajouté au vivier`); compute(); render(); return;
       }
       const p = current; if (!p || !(p.qty > 0)) return toast('Ordre incomplet');
-      if (!p.reason) return toast('Ajoute une justification');
+      if (!p.reason) return toast('Justification requise');
       if (btn.dataset.step !== 'recap') {
         const verb = p.kind === 'stock' ? { long: 'Achat', sell: 'Vente', short: 'Vente à découvert' }[p.side] : (p.side === 'long' ? 'Achat' : 'Vente');
         const unit = p.kind === 'stock' ? 'titres' : 'contrats'; const amt = p.kind === 'future' ? p.qty * p.mult * p.entry_price : p.qty * (p.kind === 'option' ? p.mult : 1) * p.entry_price / mkt.fx(p.currency);
@@ -687,26 +687,35 @@ function viewMandate(el) {
       <td class="n">${fmt(a.stop, 2)}</td><td class="n">${fmt(a.target, 2)}</td><td class="n">${pct(a.distStop)}</td><td class="n">${pct(a.distTarget)}</td><td><span class="pill ${a.level}">${a.status}</span></td>
       ${can ? `<td><input data-stop="${esc(a.ticker)}" type="number" step="any" value="${a.raised ?? ''}" placeholder="aucun" style="width:96px;padding:4px 8px"></td>` : ''}</tr>`).join('')}</tbody></table></div></div>
   <div class="grid g2">
-    <div class="card"><header><h2>Le mandat</h2></header><div class="prose">
-      <p><b>Objectif.</b> +10 % à +15 % sur l'horizon du projet, volatilité annuelle visée de 28 % à 30 %. On passe d'un portefeuille de variance minimale (10,4 %) à une exposition directionnelle avec levier. Tripler la volatilité ne triple pas le gain attendu, cela triple la dispersion des résultats possibles.</p>
+    ${noteCard('mandat', 'Le mandat', can)}
+    <div style="display:none"><p><b>Objectif.</b> +10 % à +15 % sur l'horizon du projet, volatilité annuelle visée de 28 % à 30 %. On passe d'un portefeuille de variance minimale (10,4 %) à une exposition directionnelle avec levier. Tripler la volatilité ne triple pas le gain attendu, cela triple la dispersion des résultats possibles.</p>
       <p><b>Autorisé.</b> Actions au comptant avec concentration acceptée, futures indiciels à l'achat, achats de calls (risque limité à la prime), puts vendus entièrement couverts par la trésorerie.</p>
       <p><b>Interdit.</b> Calls vendus à découvert, puts vendus non couverts, vente à découvert d'actions, renforcement d'une ligne en perte.</p>
       <p><b>Conservé.</b> Le put TotalEnergies, couverture de queue gardée malgré le risque plus élevé.</p>
-      <p><b>Coupures.</b> Une décision par semaine, le même jour, sur les chiffres du tableau de bord. Au seuil d'alerte, la moitié de la poche risquée passe en ERNX. Sous le plancher glissant, tout le levier est fermé le jour même. En fin de projet, le portefeuille est figé.</p></div></div>
+      <p><b>Coupures.</b> Une décision par semaine, le même jour, sur les chiffres du tableau de bord. Au seuil d'alerte, la moitié de la poche risquée passe en ERNX. Sous le plancher glissant, tout le levier est fermé le jour même. En fin de projet, le portefeuille est figé.</p></div>
     <div class="card"><header><h2>Paramètres du budget de risque</h2><p>${can ? 'modifiables par le groupe' : 'lecture seule'}</p></header><div class="kv">
-      ${data.settings.map(s => `<div>${esc(s.label || s.key)}</div><div>${can ? `<input data-set="${esc(s.key)}" type="number" step="any" value="${s.value}" style="width:130px;padding:4px 8px;text-align:right">` : fmt(+s.value, Math.abs(s.value) < 10 ? 2 : 0)}</div>`).join('')}</div>
+      ${[...data.settings].sort((a, b) => (SET_INFO[a.key]?.[3] ?? 99) - (SET_INFO[b.key]?.[3] ?? 99)).map(s => { const [lab, help, unit] = SET_INFO[s.key] || [s.label || s.key, '', ''];
+        const shown = unit === '%' ? fmt(s.value * 100, 0) + ' %' : unit === 'x' ? fmt(+s.value, 1) + ' x' : eur(+s.value);
+        return `<div>${esc(lab)}<small class="help">${esc(help)}</small></div><div>${can ? `<span class="setin"><input data-set="${esc(s.key)}" data-unit="${unit}" type="number" step="any" value="${unit === '%' ? +(s.value * 100).toFixed(4) : s.value}"><em>${unit === '%' ? '%' : unit === 'x' ? 'x' : '€'}</em></span>` : shown}</div>`; }).join('')}</div>
       ${can ? '<button class="btn primary sm" id="saveset" style="margin-top:12px">Enregistrer les paramètres</button>' : ''}</div>
   </div>`;
   $$('[data-stop]').forEach(i => i.onchange = async () => { try { await update('instruments', i.dataset.stop, { raised_stop: i.value === '' ? null : +i.value }); compute(); render(); toast('Stop mis à jour'); } catch (e) { toast('Erreur : ' + e.message); } });
+  bindNote('mandat');
   $('#saveset')?.addEventListener('click', async () => {
-    try { for (const i of $$('[data-set]')) await update('settings', i.dataset.set, { value: +i.value }); compute(); render(); toast('Paramètres enregistrés'); } catch (e) { toast('Erreur : ' + e.message); }
+    try { for (const i of $$('[data-set]')) await update('settings', i.dataset.set, { value: i.dataset.unit === '%' ? +i.value / 100 : +i.value }); compute(); render(); toast('Paramètres enregistrés'); } catch (e) { toast('Erreur : ' + e.message); }
   });
 }
 
 // ================= Hypothèses =================
 function viewAssumptions(el) {
   const sec = (t, items) => `<div class="card"><header><h2>${t}</h2></header><div class="kv">${items.map(([a, b]) => `<div>${a}</div><div style="text-align:left;font-weight:400;color:var(--ink-2)">${b}</div>`).join('')}</div></div>`;
-  el.innerHTML = header('Hypothèses de modélisation', 'Reprises de l\'onglet ASSUMPTIONS, adaptées à la version web') + `
+  const can = store.member, note = S.data.notes?.find(n => n.key === 'hypotheses');
+  if (note && !editing.hypotheses) {
+    el.innerHTML = header('Hypothèses de modélisation', 'Reprises de l\'onglet ASSUMPTIONS, adaptées à la version web', can ? '<button class="btn" data-edit="hypotheses">Modifier</button>' : '') + `<div class="grid g2">${parseHyp(note.body).map(([t, it]) => sec(t, it.map(([a, b]) => [esc(a), esc(b)]))).join('')}</div>${noteMeta(note)}`;
+    bindNote('hypotheses'); return;
+  }
+  if (editing.hypotheses) { el.innerHTML = header('Hypothèses de modélisation', 'Modification en cours') + `<div class="card">${noteEditor('hypotheses', note ? note.body : hypText())}</div>`; bindNote('hypotheses'); return; }
+  el.innerHTML = header('Hypothèses de modélisation', 'Reprises de l\'onglet ASSUMPTIONS, adaptées à la version web', can ? '<button class="btn" data-edit="hypotheses">Modifier</button>' : '') + `
   <div class="grid g2">
   ${sec('Données de marché', [['Source', "Yahoo Finance via une tâche GitHub planifiée (cours retardés d'environ 15 minutes), historique initial repris de l'Excel"], ['Fréquence', 'Toutes les 15 minutes en séance, du lundi au vendredi'], ['Profondeur', 'Un an glissant, environ 250 séances'], ['Nature des prix', 'Cours de clôture, hors dividendes'], ['Alignement', "Calendrier de l'EURO STOXX 50, dernier cours connu reporté si un titre n'a pas coté"], ['STOXX 600', "Suivi via l'ETF iShares EXSA (Xetra), comme dans l'Excel"]])}
   ${sec('Risque de marché', [['Jours par an', '252'], ['Volatilité', 'Écart-type des rendements quotidiens, annualisé par racine de 252'], ['Bêta', "Covariance du titre avec l'EURO STOXX 50 divisée par la variance de l'indice"], ['Exposition', 'Actions en valeur de marché, options en équivalent delta, futures en notionnel signé'], ['Exposition / valeur', "Hors ERNX, qui est la poche monétaire"]])}
@@ -715,6 +724,63 @@ function viewAssumptions(el) {
   ${sec('Trésorerie et journal', [['Trésorerie', 'Capital initial plus la somme des flux du journal des transactions'], ['Clôture partielle', "La partie vendue devient une ligne clôturée, le reste reste ouvert"], ['Devises', 'Titres en dollars convertis au dernier EUR/USD']])}
   ${sec('Droits', [['Lecture', 'Ouverte à tous, sans compte'], ['Écriture', 'Réservée aux comptes du groupe, contrôlée par la base (règles RLS de Supabase)'], ['Photo quotidienne', "Enregistrée par la tâche planifiée et à l'ouverture par un membre"]])}
   </div>`;
+  bindNote('hypotheses');
+}
+
+// ---------- Textes modifiables (mandat, hypothèses) ----------
+const SET_INFO = {
+  initial_capital: ['Capital initial', 'Point de départ de la performance', '€', 0],
+  exposure_cap: ['Plafond d\'exposition', 'Exposition nette maximale, en multiple de la valeur du portefeuille', 'x', 1],
+  trailing_alert: ['Seuil d\'alerte', 'En dessous de ce % du plus haut, la moitié de la poche risquée passe en monétaire', '%', 2],
+  trailing_floor: ['Plancher glissant', 'En dessous de ce % du plus haut, tout le levier est fermé', '%', 3],
+  hard_floor: ['Plancher absolu', 'Valeur minimale du portefeuille, quel que soit le plus haut', '€', 4],
+  stop_loss: ['Stop-loss par titre', 'Perte depuis le prix moyen qui déclenche la sortie d\'une ligne', '%', 5],
+  early_warning: ['Pré-alerte par titre', 'Signale une ligne qui se rapproche du stop ou de l\'objectif', '%', 6],
+  sell_target: ['Objectif de gain par titre', 'Gain depuis le prix moyen à partir duquel on prend ses bénéfices', '%', 7],
+};
+const editing = {};
+const MANDAT_DEFAULT = () => [...document.querySelectorAll('#mandat-default p')].map(p => p.textContent).join('\n\n');
+function hypText() { // texte par défaut des hypothèses, lu depuis la page affichée
+  return [...document.querySelectorAll('#view .card')].map(c => '## ' + c.querySelector('h2').textContent + '\n' + [...c.querySelectorAll('.kv > div:nth-child(odd)')].map(a => a.textContent + ' : ' + a.nextElementSibling.textContent).join('\n')).join('\n\n');
+}
+function parseHyp(body) {
+  const out = []; let cur = null;
+  for (const line of body.split('\n')) { const l = line.trim(); if (!l) continue;
+    if (l.startsWith('## ')) { cur = [l.slice(3), []]; out.push(cur); continue; }
+    if (!cur) { cur = ['Hypothèses', []]; out.push(cur); }
+    const i = l.indexOf(' : '); cur[1].push(i > 0 ? [l.slice(0, i), l.slice(i + 3)] : ['', l]); }
+  return out;
+}
+const noteMeta = n => n?.updated_at ? `<p class="prose" style="color:var(--ink-3);font-size:12px;margin-top:4px">Modifié le ${frDateTime(n.updated_at)}${n.updated_by ? ' par ' + esc(n.updated_by.split('@')[0]) : ''}</p>` : '';
+function noteEditor(key, text) {
+  const hint = key === 'hypotheses' ? 'Une section commence par « ## Titre ». Une ligne par hypothèse, sous la forme « Libellé : texte ».' : 'Un paragraphe par bloc, séparés par une ligne vide. Le premier mot suivi d\'un point est mis en gras (ex. « Objectif. … »).';
+  return `<p class="prose" style="color:var(--ink-3);font-size:12.5px;margin:0 0 10px">${hint}</p><textarea id="note-${key}" class="note-edit">${esc(text)}</textarea>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" data-save="${key}">Enregistrer</button><button class="btn" data-cancel="${key}">Annuler</button></div>`;
+}
+function noteCard(key, title, can) {
+  const n = S.data.notes?.find(x => x.key === key);
+  const tools = can && !editing[key] ? `<button class="btn sm" data-edit="${key}">Modifier</button>` : '';
+  let body;
+  if (editing[key]) body = noteEditor(key, n ? n.body : '');
+  else if (n) body = `<div class="prose">${n.body.split(/\n\s*\n/).map(p => { const m = p.trim().match(/^([A-ZÀ-Ý][^\s.]{1,30}\.)\s(.*)$/s); return `<p>${m ? `<b>${esc(m[1])}</b> ${esc(m[2])}` : esc(p.trim())}</p>`; }).join('')}</div>${noteMeta(n)}`;
+  else body = '<div class="prose" id="mandat-default-slot"></div>';
+  return `<div class="card"><header><h2>${title}</h2>${tools}</header>${body}</div>`;
+}
+function bindNote(key) {
+  const slot = $('#mandat-default-slot');
+  if (key === 'mandat' && slot) { const hid = slot.closest('.card').nextElementSibling; hid.id = 'mandat-default'; slot.innerHTML = hid.innerHTML; }
+  $$(`[data-edit="${key}"]`).forEach(b => b.onclick = () => {
+    if (!S.data.notes?.find(n => n.key === key)) editing['_' + key] = key === 'mandat' ? MANDAT_DEFAULT() : hypText();
+    editing[key] = true; render();
+    const t = $('#note-' + key); if (t && !t.value && editing['_' + key]) t.value = editing['_' + key];
+  });
+  $$(`[data-cancel="${key}"]`).forEach(b => b.onclick = () => { editing[key] = false; render(); });
+  $$(`[data-save="${key}"]`).forEach(b => b.onclick = async () => {
+    const body = $('#note-' + key).value.trim(); if (!body) return toast('Le texte est vide');
+    try { b.disabled = true; await upsert('notes', { key, body, updated_at: new Date().toISOString(), updated_by: store.user?.email || null });
+      editing[key] = false; render(); toast('Texte enregistré'); }
+    catch (e) { b.disabled = false; toast('Erreur : ' + e.message + (/notes/.test(e.message) ? ' (table notes à créer dans Supabase)' : '')); }
+  });
 }
 
 // ---------- Connexion ----------
