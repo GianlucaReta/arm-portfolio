@@ -550,7 +550,7 @@ function viewRisk(el) {
     ${kpi('VaR 99 % historique', eur(r.hist.var99), 'réévaluation complète')}
     ${kpi('VaR 99 % Monte Carlo', eur(r.mc.var99), `${fmt(r.mc.sims)} tirages`)}
   </div>
-  <div class="grid g21">
+  <div class="grid">
     <div class="card"><header><h2>Comparaison des méthodes</h2><p>portefeuille complet</p></header><div class="tbl"><table>
       <thead><tr><th></th><th class="n">Param. actions</th><th class="n">Param. total</th><th class="n">Historique</th><th class="n">Monte Carlo</th></tr></thead>
       <tbody>${rows.map(([l, k]) => `<tr><td style="white-space:nowrap">${l}</td><td class="n">${eur(r.stocksOnly[k])}</td><td class="n">${eur(r.total[k])}</td><td class="n">${eur(r.hist[k])}</td><td class="n">${eur(r.mc[k])}</td></tr>`).join('')}</tbody></table></div>
