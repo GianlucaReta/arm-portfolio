@@ -1,6 +1,6 @@
 // ARM Portfolio Web : interface
 import * as C from './calc.js?v=7';
-import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=8';
+import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=9';
 import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=8';
 
 // ---------- Outils d'affichage ----------
@@ -115,7 +115,9 @@ function prefsModal() {
 }
 
 let charts = [];
+let viewDirty = false;
 function render() {
+  viewDirty = false;
   charts.forEach(c => c.destroy()); charts = [];
   renderNav();
   const r = ROUTES.find(x => x[0] === route()) || ROUTES[0];
@@ -664,14 +666,37 @@ function viewOptions(el) {
       <td class="n">${fmt(o.qty)}</td><td class="n">${fmt(o.T * 365)}</td><td class="n">${pct(o.vol)}</td><td class="n">${fmt(o.d1, 3)}</td><td class="n">${fmt(o.delta, 3)}</td><td class="n">${fmt(o.posDelta, 1)}</td><td class="n">${eur(o.deltaExp)}</td>
       <td class="n">${fmt(o.posGamma, 2)}</td><td class="n">${eur(o.posVega)}</td><td class="n neg">${eur(o.posTheta)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">${eur(tot('deltaExp'))}</td><td></td><td class="n">${eur(tot('posVega'))}</td><td class="n neg">${eur(tot('posTheta'))}</td></tr></tfoot></table></div></div>
-  <div class="card"><header><h2>Profil de gain</h2><div class="seg" id="pu">${unds.map(u => `<button data-u="${esc(u)}" class="${u === payoffUnd ? 'on' : ''}">${esc(u)}</button>`).join('')}</div></header>
-    ${unds.length ? '<div class="chart"><canvas id="pay"></canvas></div><p class="prose" style="margin-top:10px">P&amp;L des options sur ce sous-jacent, aujourd\'hui (Black-Scholes) et à l\'échéance, selon le niveau du sous-jacent. La ligne verticale marque le cours actuel.</p>' : '<div class="empty">Aucune option ouverte.</div>'}</div>`;
+  <div class="grid g21"><div class="card"><header><h2>Profil de gain</h2><div class="seg" id="pu">${unds.map(u => `<button data-u="${esc(u)}" class="${u === payoffUnd ? 'on' : ''}">${esc(u)}</button>`).join('')}</div></header>
+    ${unds.length ? '<div class="chart"><canvas id="pay"></canvas></div><p class="prose" style="margin-top:10px">P&amp;L des options sur ce sous-jacent, aujourd\'hui (Black-Scholes) et à l\'échéance, selon le niveau du sous-jacent. La ligne verticale marque le cours actuel.</p>' : '<div class="empty">Aucune option ouverte.</div>'}</div>
+    <div class="card"><header><h2>Lecture</h2></header><div id="payread"></div></div></div>`;
   $$('#pu button').forEach(b => b.onclick = () => { payoffUnd = b.dataset.u; render(); });
   if (!unds.length) return;
   const os = val.options.filter(o => o.ticker === payoffUnd); const S0 = mkt.spot(payoffUnd);
   const xs = []; for (let k = -30; k <= 30; k++) xs.push(S0 * (1 + k / 100));
   const pnlAt = (x, atMat) => os.reduce((t, o) => { const s = o.side === 'short' ? -1 : 1; const n = o.qty * o.mult;
     const v = atMat ? Math.max(o.opt_type === 'call' ? x - o.strike : o.strike - x, 0) : C.valueOption(o, x, val.asOf).price; return t + s * n * (v - o.entry_price); }, 0);
+  // lecture automatique du profil
+  const kv = rows => `<div class="kv">${rows.map(([a, b, c = '']) => `<div>${a}</div><div class="${c}">${b}</div>`).join('')}</div>`;
+  const prem = os.reduce((t, o) => t + (o.side === 'short' ? -1 : 1) * o.qty * o.mult * o.entry_price, 0);
+  const allLong = os.every(o => o.side !== 'short');
+  const nowPnl = pnlAt(S0, false), matPnl = pnlAt(S0, true);
+  const be = []; let prev = null;
+  for (let k = -600; k <= 600; k++) { const x = S0 * (1 + k / 1000); const v = pnlAt(x, true); if (prev && Math.sign(v) !== Math.sign(prev.v) && prev.v !== 0) be.push((prev.x + x) / 2); prev = { x, v }; }
+  const up = pnlAt(S0 * 1.1, false), dn = pnlAt(S0 * 0.9, false);
+  const theta = os.reduce((t, o) => t + o.posTheta, 0);
+  const days = Math.round(Math.min(...os.map(o => o.T)) * 365);
+  $('#payread').innerHTML = kv([
+    ['Cours actuel', fmt(S0, S0 > 1000 ? 0 : 2)],
+    [allLong ? 'Primes payées (perte maximale)' : 'Primes nettes', eur(Math.abs(prem)), allLong ? 'neg' : ''],
+    ['P&L latent aujourd\'hui', sgnEur(nowPnl), tone(nowPnl)],
+    ['Si le cours ne bouge plus jusqu\'à l\'échéance', sgnEur(matPnl), tone(matPnl)],
+    ['Point mort à l\'échéance', be.length ? be.map(x => fmt(x, x > 1000 ? 0 : 2)).join(' et ') : 'hors de la zone ±60 %'],
+    ['Sous-jacent +10 % aujourd\'hui', sgnEur(up), tone(up)],
+    ['Sous-jacent −10 % aujourd\'hui', sgnEur(dn), tone(dn)],
+    ['Coût du temps (theta)', sgnEur(theta) + ' / jour', 'neg'],
+  ]) + `<p class="prose" style="margin-top:12px">${allLong
+    ? `Options achetées : la perte est limitée aux primes payées. Il reste ${days} jours avant l'échéance, et chaque jour sans mouvement coûte environ ${eur(Math.abs(theta))}.`
+    : `Le livre contient des options vendues : la perte n'est pas limitée aux primes, voir la ligne −10 %.`}</p>`;
   lineChart($('#pay'), xs.map(x => fmt(x, x > 1000 ? 0 : 2)), [
     { label: "Aujourd'hui", data: xs.map(x => pnlAt(x, false)) },
     { label: "À l'échéance", data: xs.map(x => pnlAt(x, true)), borderDash: [5, 4] },
@@ -689,12 +714,17 @@ function viewHistory(el) {
   el.innerHTML = header('Historique', `${h.length} photos quotidiennes, ${tx.length} transactions`) + `
   <div class="grid g2">
     <div class="card"><header><h2>Valeur du portefeuille</h2><p>en euros</p></header><div class="chart"><canvas id="hv"></canvas></div></div>
-    <div class="card"><header><h2>Repli depuis le plus haut</h2><p>drawdown</p></header><div class="chart"><canvas id="hd"></canvas></div></div>
+    <div class="card"><header><h2>Repli depuis le plus haut</h2><p>drawdown</p></header><div class="chart"><canvas id="hd"></canvas></div><p class="prose" style="margin-top:10px">Écart entre la valeur du jour et le plus haut atteint. C'est la mesure qui pilote le mandat : sous la ligne d'alerte, la moitié de la poche risquée passe en ERNX ; sous le plancher, tout le levier est coupé.</p></div>
   </div>
   <div class="card"><header><h2>Journal des transactions</h2><input id="tf" placeholder="Filtrer (titre, type, motif)" style="max-width:260px" value="${esc(txFilter)}"></header>
     <div class="tbl" id="tt"></div></div>`;
   lineChart($('#hv'), h.map(x => frDate(x.d)), [{ label: 'Valeur', data: h.map(x => x.total), fill: 'origin', backgroundColor: css('--accent-soft') }], { fmt: v => eur(v), yfmt: v => fmt(v / 1000) + ' k' });
-  lineChart($('#hd'), h.map(x => frDate(x.d)), [{ label: 'Repli', data: dd, color: css('--neg'), fill: 'origin', backgroundColor: css('--neg-soft') }], { fmt: v => pct(v), yfmt: v => pct(v, 0) });
+  const st = S.val.set;
+  lineChart($('#hd'), h.map(x => frDate(x.d)), [
+    { label: 'Repli', data: dd, color: css('--neg'), fill: 'origin', backgroundColor: css('--neg-soft') },
+    { label: 'Seuil d\'alerte du mandat', data: dd.map(() => st.trailing_alert - 1), color: css('--warn'), borderDash: [5, 4], borderWidth: 1.5, fill: false },
+    { label: 'Plancher glissant', data: dd.map(() => st.trailing_floor - 1), color: css('--ink-3'), borderDash: [2, 3], borderWidth: 1.5, fill: false },
+  ], { fmt: v => pct(v), yfmt: v => pct(v, 0) });
   const draw = () => {
     const q = txFilter.toLowerCase();
     const list = tx.filter(t => !q || [t.type, t.ticker, t.name, t.reason].join(' ').toLowerCase().includes(q));
@@ -843,10 +873,12 @@ function loginModal() {
   compute();
   render();
   window.addEventListener('hashchange', render);
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#view')) viewDirty = true; });
   store.onChange(what => {
     const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
     compute();
-    if (what === 'quotes' && (typing || document.querySelector('.modal'))) { renderNav(); return; } // ne pas effacer une saisie en cours
+    // ne jamais effacer une saisie en cours : tant qu'un champ de la page a été modifié, seuls les bandeaux se mettent à jour
+    if (typing || viewDirty || document.querySelector('.modal')) { renderNav(); return; }
     if (!document.querySelector('.modal')) render();
   });
   // photo quotidienne, comme Workbook_Open dans l'Excel

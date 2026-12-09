@@ -1,7 +1,7 @@
 // ARM Portfolio Web : langue de l'interface (français par défaut, anglais en option)
 // Principe : l'interface est écrite en français ; en anglais, chaque texte affiché est traduit
 // à la volée grâce au dictionnaire en.js (les nombres variables sont remplacés par {0}, {1}...).
-import { EN, EN_RX } from './en.js?v=8';
+import { EN, EN_RX } from './en.js?v=9';
 
 export let LANG = (() => { try { return localStorage.getItem('arm-lang') === 'en' ? 'en' : 'fr'; } catch (e) { return 'fr'; } })();
 export const LOC = () => (LANG === 'en' ? 'en-GB' : 'fr-FR');
