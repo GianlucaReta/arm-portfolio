@@ -1,6 +1,6 @@
 // ARM Portfolio Web : interface
 import * as C from './calc.js?v=7';
-import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=9';
+import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=10';
 import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=8';
 
 // ---------- Outils d'affichage ----------
@@ -20,7 +20,8 @@ const tone = x => x > 0 ? 'pos' : x < 0 ? 'neg' : '';
 const frDate = s => s ? new Date(s.length <= 10 ? s + 'T12:00:00' : s).toLocaleDateString(LOC()) : '';
 const frDateTime = s => s ? new Date(s).toLocaleString(LOC(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const toast = msg => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3500); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') [...document.querySelectorAll('.modal')].pop()?.remove(); });
+const toast = msg => { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3500); };
 
 // ---------- État calculé ----------
 let S = null;
@@ -121,7 +122,7 @@ function render() {
   charts.forEach(c => c.destroy()); charts = [];
   renderNav();
   const r = ROUTES.find(x => x[0] === route()) || ROUTES[0];
-  const el = $('#view'); el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
+  const el = $('#view');
   try { r[3](el); } catch (e) { console.error(e); el.innerHTML = `<div class="banner">Erreur d'affichage : ${esc(e.message)}</div>`; }
 }
 
@@ -336,11 +337,11 @@ function viewOrder(el) {
       <label class="f">Échéance<input name="maturity" type="date" value="${nextExpiry()}"></label>
       <label class="f">Date<input name="date" type="date" value="${today}"></label>
       <label class="f full">Justification<textarea name="reason" placeholder="Pourquoi ce trade ?"></textarea></label></div>`,
-    new: `<p class="prose">Ajoute un titre au vivier. Ses cours (un an d'historique) arrivent au prochain passage de la mise à jour automatique, en général sous 15 minutes en séance (du lundi au vendredi, 8h à 18h45). Le soir ou le week-end, lance-la à la main sur <a href="https://github.com/GianlucaReta/arm-portfolio/actions/workflows/prices.yml" target="_blank" rel="noopener">GitHub (Actions, Run workflow)</a>. Les titres déjà présents dans la liste n'ont besoin de rien. Le symbole se trouve sur Yahoo Finance : .PA pour Paris, .DE pour Xetra, .AS pour Amsterdam, .MI pour Milan.</p>
+    new: `<p class="prose">Ajoute un titre au vivier. Ses cours (un an d'historique) arrivent au prochain passage de la mise à jour automatique, en général sous 10 minutes en séance (du lundi au vendredi, 8h à 18h45). Le soir ou le week-end, lance-la à la main sur <a href="https://github.com/GianlucaReta/arm-portfolio/actions/workflows/prices.yml" target="_blank" rel="noopener">GitHub (Actions, Run workflow)</a>. Les titres déjà présents dans la liste n'ont besoin de rien. Le symbole se trouve sur Yahoo Finance : .PA pour Paris, .DE pour Xetra, .AS pour Amsterdam, .MI pour Milan.</p>
       <div class="form">
-      <label class="f">Code interne<input name="ticker" placeholder="ex : AIR" style="text-transform:uppercase"></label>
-      <label class="f">Nom<input name="name" placeholder="ex : Airbus"></label>
-      <label class="f">Symbole Yahoo<input name="yahoo" placeholder="ex : AIR.PA"></label>
+      <label class="f">Code interne<input name="ticker" placeholder="ex : AIR…" autocomplete="off" spellcheck="false" style="text-transform:uppercase"></label>
+      <label class="f">Nom<input name="name" placeholder="ex : Airbus…" autocomplete="off"></label>
+      <label class="f">Symbole Yahoo<input name="yahoo" placeholder="ex : AIR.PA…" autocomplete="off" spellcheck="false"></label>
       <label class="f">Devise<select name="currency"><option>EUR</option><option>USD</option></select></label>
       <label class="f">Poche (stress tests)<select name="sleeve"><option value="RISQUEE">RISQUEE</option><option>ENERGIE</option><option>PARAPETROLIER</option><option>SEMI</option><option>MONETAIRE</option><option value="">Aucune</option></select></label>
       <label class="f">Type<select name="kind"><option value="stock">Action</option><option value="etf">ETF</option></select></label>
@@ -521,7 +522,7 @@ function viewTitle(el) {
   const kv = rows => `<div class="kv">${rows.map(([a, b, c = '']) => `<div>${a}</div><div class="${c}">${b}</div>`).join('')}</div>`;
   el.innerHTML = header('', '') + `
   <a href="#/positions" class="back">← Positions</a>
-  <div class="title-head enter-item">
+  <div class="title-head">
     ${logo(tk, 60)}
     <div style="flex:1;min-width:220px"><h1>${esc(ins.name)}</h1><div class="sub">${esc(tk)}${ins.yahoo ? ' · ' + esc(ins.yahoo) : ''}${ins.sleeve ? ' · poche ' + esc(ins.sleeve.toLowerCase()) : ''}</div></div>
     <div class="num" style="text-align:right"><div class="bigprice">${fmt(last, last < 10 ? 3 : 2)}${ins.currency === 'EUR' && !isIdx ? ' €' : ''}</div><div class="${tone(ch)}" style="font-size:13px;margin-top:6px">${ch == null ? '' : (ch > 0 ? '+' : '') + fmt(last - prev, 2) + ' (' + pct(ch, 2, true) + ') aujourd\'hui'}</div></div>
@@ -716,7 +717,7 @@ function viewHistory(el) {
     <div class="card"><header><h2>Valeur du portefeuille</h2><p>en euros</p></header><div class="chart"><canvas id="hv"></canvas></div></div>
     <div class="card"><header><h2>Repli depuis le plus haut</h2><p>drawdown</p></header><div class="chart"><canvas id="hd"></canvas></div><p class="prose" style="margin-top:10px">Écart entre la valeur du jour et le plus haut atteint. C'est la mesure qui pilote le mandat : sous la ligne d'alerte, la moitié de la poche risquée passe en ERNX ; sous le plancher, tout le levier est coupé.</p></div>
   </div>
-  <div class="card"><header><h2>Journal des transactions</h2><input id="tf" placeholder="Filtrer (titre, type, motif)" style="max-width:260px" value="${esc(txFilter)}"></header>
+  <div class="card"><header><h2>Journal des transactions</h2><input id="tf" type="search" aria-label="Filtrer le journal" autocomplete="off" placeholder="Filtrer (titre, type, motif)…" style="max-width:260px" value="${esc(txFilter)}"></header>
     <div class="tbl" id="tt"></div></div>`;
   lineChart($('#hv'), h.map(x => frDate(x.d)), [{ label: 'Valeur', data: h.map(x => x.total), fill: 'origin', backgroundColor: css('--accent-soft') }], { fmt: v => eur(v), yfmt: v => fmt(v / 1000) + ' k' });
   const st = S.val.set;
@@ -753,7 +754,7 @@ function viewMandate(el) {
     <thead><tr><th>Titre</th><th class="n">Quantité</th><th class="n">Prix moyen</th><th class="n">Cours</th><th class="n">Rendement</th><th class="n">Stop</th><th class="n">Objectif</th><th class="n">Distance stop</th><th class="n">Distance objectif</th><th>Statut</th>${can ? '<th>Stop relevé</th>' : ''}</tr></thead>
     <tbody>${al.map(a => `<tr><td><div class="tk">${esc(a.ticker)}</div><div class="nm">${esc(a.name)}</div></td><td class="n">${fmt(a.qty)}</td><td class="n">${fmt(a.avg, 2)}</td><td class="n">${fmt(a.last, 2)}</td><td class="n ${tone(a.ret)}">${pct(a.ret, 1, true)}</td>
       <td class="n">${fmt(a.stop, 2)}</td><td class="n">${fmt(a.target, 2)}</td><td class="n">${pct(a.distStop)}</td><td class="n">${pct(a.distTarget)}</td><td><span class="pill ${a.level}">${a.status}</span></td>
-      ${can ? `<td><input data-stop="${esc(a.ticker)}" type="number" step="any" value="${a.raised ?? ''}" placeholder="aucun" style="width:96px;padding:4px 8px"></td>` : ''}</tr>`).join('')}</tbody></table></div></div>
+      ${can ? `<td><input data-stop="${esc(a.ticker)}" aria-label="Stop relevé ${esc(a.ticker)}" type="number" step="any" value="${a.raised ?? ''}" placeholder="aucun" style="width:96px;padding:4px 8px"></td>` : ''}</tr>`).join('')}</tbody></table></div></div>
   <div class="grid g2">
     ${noteCard('mandat', 'Le mandat', can)}
     <div style="display:none"><p><b>Objectif.</b> +10 % à +15 % sur l'horizon du projet, volatilité annuelle visée de 28 % à 30 %. On passe d'un portefeuille de variance minimale (10,4 %) à une exposition directionnelle avec levier. Tripler la volatilité ne triple pas le gain attendu, cela triple la dispersion des résultats possibles.</p>
@@ -764,7 +765,7 @@ function viewMandate(el) {
     <div class="card"><header><h2>Paramètres du budget de risque</h2><p>${can ? 'modifiables par le groupe' : 'lecture seule'}</p></header><div class="kv">
       ${[...data.settings].sort((a, b) => (SET_INFO[a.key]?.[3] ?? 99) - (SET_INFO[b.key]?.[3] ?? 99)).map(s => { const [lab, help, unit] = SET_INFO[s.key] || [s.label || s.key, '', ''];
         const shown = unit === '%' ? fmt(s.value * 100, 0) + ' %' : unit === 'x' ? fmt(+s.value, 1) + ' x' : eur(+s.value);
-        return `<div>${esc(lab)}<small class="help">${esc(help)}</small></div><div>${can ? `<span class="setin"><input data-set="${esc(s.key)}" data-unit="${unit}" type="number" step="any" value="${unit === '%' ? +(s.value * 100).toFixed(4) : s.value}"><em>${unit === '%' ? '%' : unit === 'x' ? 'x' : '€'}</em></span>` : shown}</div>`; }).join('')}</div>
+        return `<div>${esc(lab)}<small class="help">${esc(help)}</small></div><div>${can ? `<span class="setin"><input data-set="${esc(s.key)}" aria-label="${esc(lab)}" data-unit="${unit}" type="number" step="any" value="${unit === '%' ? +(s.value * 100).toFixed(4) : s.value}"><em>${unit === '%' ? '%' : unit === 'x' ? 'x' : '€'}</em></span>` : shown}</div>`; }).join('')}</div>
       ${can ? '<button class="btn primary sm" id="saveset" style="margin-top:12px">Enregistrer les paramètres</button>' : ''}</div>
   </div>`;
   $$('[data-stop]').forEach(i => i.onchange = async () => { try { await update('instruments', i.dataset.stop, { raised_stop: i.value === '' ? null : +i.value }); compute(); render(); toast('Stop mis à jour'); } catch (e) { toast('Erreur : ' + e.message); } });
@@ -776,7 +777,7 @@ function viewMandate(el) {
 
 // ================= Hypothèses =================
 function viewAssumptions(el) {
-  const sec = (t, items) => `<div class="card"><header><h2>${t}</h2></header><div class="kv">${items.map(([a, b]) => `<div>${a}</div><div style="text-align:left;font-weight:400;color:var(--ink-2)">${b}</div>`).join('')}</div></div>`;
+  const sec = (t, items) => `<div class="card"><header><h2>${t}</h2></header><div class="kv" style="grid-template-columns:minmax(110px,max-content) 1fr;column-gap:20px">${items.map(([a, b]) => `<div>${a}</div><div style="text-align:left;font-weight:400;color:var(--ink-2)">${b}</div>`).join('')}</div></div>`;
   const can = store.member, note = S.data.notes?.find(n => n.key === nk('hypotheses'));
   if (note && !editing.hypotheses) {
     el.innerHTML = header('Hypothèses de modélisation', 'Reprises de l\'onglet ASSUMPTIONS, adaptées à la version web', can ? '<button class="btn" data-edit="hypotheses">Modifier</button>' : '') + `<div class="grid g2">${parseHyp(note.body).map(([t, it]) => sec(t, it.map(([a, b]) => [esc(a), esc(b)]))).join('')}</div>${noteMeta(note)}`;
@@ -785,7 +786,7 @@ function viewAssumptions(el) {
   if (editing.hypotheses) { el.innerHTML = header('Hypothèses de modélisation', 'Modification en cours') + `<div class="card">${noteEditor('hypotheses', note ? note.body : hypText())}</div>`; bindNote('hypotheses'); return; }
   el.innerHTML = header('Hypothèses de modélisation', 'Reprises de l\'onglet ASSUMPTIONS, adaptées à la version web', can ? '<button class="btn" data-edit="hypotheses">Modifier</button>' : '') + `
   <div class="grid g2">
-  ${sec('Données de marché', [['Source', "Yahoo Finance via une tâche GitHub planifiée (cours retardés d'environ 15 minutes), historique initial repris de l'Excel"], ['Fréquence', 'Toutes les 15 minutes en séance, du lundi au vendredi'], ['Profondeur', 'Un an glissant, environ 250 séances'], ['Nature des prix', 'Cours de clôture, hors dividendes'], ['Alignement', "Calendrier de l'EURO STOXX 50, dernier cours connu reporté si un titre n'a pas coté"], ['STOXX 600', "Suivi via l'ETF iShares EXSA (Xetra), comme dans l'Excel"]])}
+  ${sec('Données de marché', [['Source', "Yahoo Finance via une tâche GitHub planifiée (cours retardés d'environ 15 minutes), historique initial repris de l'Excel"], ['Fréquence', 'Toutes les 5 minutes en séance, du lundi au vendredi'], ['Profondeur', 'Un an glissant, environ 250 séances'], ['Nature des prix', 'Cours de clôture, hors dividendes'], ['Alignement', "Calendrier de l'EURO STOXX 50, dernier cours connu reporté si un titre n'a pas coté"], ['STOXX 600', "Suivi via l'ETF iShares EXSA (Xetra), comme dans l'Excel"]])}
   ${sec('Risque de marché', [['Jours par an', '252'], ['Volatilité', 'Écart-type des rendements quotidiens, annualisé par racine de 252'], ['Bêta', "Covariance du titre avec l'EURO STOXX 50 divisée par la variance de l'indice"], ['Exposition', 'Actions en valeur de marché, options en équivalent delta, futures en notionnel signé'], ['Exposition / valeur', "Hors ERNX, qui est la poche monétaire"]])}
   ${sec('VaR et Expected Shortfall', [['Paramétrique', 'Rendements normaux, coefficients du cours 1,645 et 2,326, options au delta'], ['Historique', '252 scénarios réels, options réévaluées en Black-Scholes'], ['Monte Carlo', '10 000 tirages normaux corrélés (Cholesky), options réévaluées'], ['10 jours', 'VaR 1 jour multipliée par racine de 10'], ['Expected Shortfall', "Formule exacte de la loi normale en paramétrique (l'Excel utilisait 1,15 fois la VaR), moyenne de la queue en historique et Monte Carlo"]])}
   ${sec('Dérivés', [['Options', 'Black-Scholes européen, sans dividendes, volatilité historique du sous-jacent, prime égale au prix théorique'], ['Maturité', 'Jours calendaires restants divisés par 365'], ['Futures', "Prix approximé par le niveau du sous-jacent, marge initiale de 9 % immobilisée, P&L latent suivi, flux de trésorerie à la clôture"], ['Couverture', '(bêta actuel moins bêta cible) fois valeur, divisé par indice fois multiplicateur, arrondi au contrat']])}
