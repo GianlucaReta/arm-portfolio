@@ -92,7 +92,6 @@ main { padding: 30px 40px 60px; min-width: 0; }
 .kpi .s { font-size: 12px; margin-top: 4px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .kpi.hero { grid-column: span 2; }
 .kpi.hero .v { font-family: var(--serif); font-weight: 400; font-size: 48px; line-height: 1.1; margin-top: 6px; }
-.logo { border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-weight: 700; flex: none; letter-spacing: .02em; }
 .tkcell { display: flex; align-items: center; gap: 12px; color: var(--ink); }
 .tkcell .tk { display: block; font-weight: 600; } .tkcell .nm { display: block; color: var(--ink-3); font-size: 12px; }
 .tkcell:hover .tk { color: var(--accent); }
@@ -223,3 +222,11 @@ textarea { resize: vertical; min-height: 72px; }
 /* sobriété : titre seul dans la barre latérale */
 .brand b { font-size: 22px; }
 button, a, .choice, .seg button { touch-action: manipulation; }
+
+/* mobile : seulement les colonnes essentielles */
+@media (max-width: 640px) {
+  table.m-cd :is(th,td):nth-child(3), table.m-cd :is(th,td):nth-child(4), table.m-cd :is(th,td):nth-child(7),
+  table.m-hold :is(th,td):nth-child(2), table.m-hold :is(th,td):nth-child(3), table.m-hold :is(th,td):nth-child(4), table.m-hold :is(th,td):nth-child(5), table.m-hold :is(th,td):nth-child(8),
+  table.m-pos :is(th,td):nth-child(1), table.m-pos :is(th,td):nth-child(3), table.m-pos :is(th,td):nth-child(4), table.m-pos :is(th,td):nth-child(5), table.m-pos :is(th,td):nth-child(6), table.m-pos :is(th,td):nth-child(7), table.m-pos :is(th,td):nth-child(10),
+  table.m-alert :is(th,td):nth-child(2), table.m-alert :is(th,td):nth-child(3), table.m-alert :is(th,td):nth-child(4), table.m-alert :is(th,td):nth-child(5), table.m-alert :is(th,td):nth-child(6), table.m-alert :is(th,td):nth-child(7), table.m-alert :is(th,td):nth-child(9), table.m-alert :is(th,td):nth-child(11) { display: none; }
+}

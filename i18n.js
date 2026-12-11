@@ -1,9 +1,9 @@
-// ARM Portfolio Web : langue de l'interface (français par défaut, anglais en option)
+// ARM Portfolio Web : langue de l'interface (anglais par défaut, français en option, ?lang=fr|en dans l'adresse)
 // Principe : l'interface est écrite en français ; en anglais, chaque texte affiché est traduit
 // à la volée grâce au dictionnaire en.js (les nombres variables sont remplacés par {0}, {1}...).
-import { EN, EN_RX } from './en.js?v=10';
+import { EN, EN_RX } from './en.js?v=11';
 
-export let LANG = (() => { try { return localStorage.getItem('arm-lang') === 'en' ? 'en' : 'fr'; } catch (e) { return 'fr'; } })();
+export let LANG = (() => { try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'fr' || q === 'en') { localStorage.setItem('arm-lang', q); return q; } return localStorage.getItem('arm-lang') === 'fr' ? 'fr' : 'en'; } catch (e) { return 'en'; } })();
 if (typeof document !== 'undefined') document.documentElement.lang = LANG;
 export const LOC = () => (LANG === 'en' ? 'en-GB' : 'fr-FR');
 export function setLang(l) { LANG = l === 'en' ? 'en' : 'fr'; try { localStorage.setItem('arm-lang', LANG); } catch (e) { } document.documentElement.lang = LANG; }

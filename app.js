@@ -1,6 +1,6 @@
 // ARM Portfolio Web : interface
 import * as C from './calc.js?v=7';
-import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=10';
+import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=11';
 import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=8';
 
 // ---------- Outils d'affichage ----------
@@ -61,10 +61,7 @@ const ROUTES = [
 ];
 const route = () => location.hash.replace(/^#\/?/, '').split('?')[0];
 const params = () => new URLSearchParams(location.hash.split('?')[1] || '');
-const LOGO = ['#B5472F', '#C8962E', '#2F8A8A', '#3C6EA8', '#6A5AA6', '#2E7D5B', '#8C3B6E', '#4B5563', '#7A6A3A', '#5E7A99', '#D08A2E', '#2B2B2B'];
-const logo = (tk, size = 34) => { let h = 0; for (const c of String(tk)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `<span class="logo" style="width:${size}px;height:${size}px;font-size:${Math.round(size / 3)}px;background:${LOGO[h % LOGO.length]}">${esc(String(tk).slice(0, 2))}</span>`; };
-const tkCell = (tk, name, extra = '') => `<a class="tkcell" href="#/titre?tk=${encodeURIComponent(tk)}">${logo(tk)}<span><span class="tk">${esc(tk)}${extra}</span><span class="nm">${esc(name)}</span></span></a>`;
+const tkCell = (tk, name, extra = '') => `<a class="tkcell" href="#/titre?tk=${encodeURIComponent(tk)}"><span><span class="tk">${esc(tk)}${extra}</span><span class="nm">${esc(name)}</span></span></a>`;
 
 const lastPx = new Map();
 function renderTicker() {
@@ -126,6 +123,20 @@ function render() {
   try { r[3](el); } catch (e) { console.error(e); el.innerHTML = `<div class="banner">Erreur d'affichage : ${esc(e.message)}</div>`; }
 }
 
+// compte à rebours des options ouvertes (dashboard)
+function optCountdown(val) {
+  const os = val.options; if (!os.length) return '';
+  const days = Math.min(...os.map(o => Math.round(o.T * 365)));
+  const mat = os.reduce((m, o) => (!m || o.maturity < m ? o.maturity : m), '');
+  const paid = o => (o.side === 'long' ? 1 : -1) * o.qty * o.mult * o.entry_price;
+  const rows = os.map(o => `<tr><td><span class="tk">${esc(o.ticker)}</span></td><td>${o.side === 'long' ? 'Achat' : 'Vente'} ${o.opt_type === 'call' ? 'call' : 'put'} ${fmt(+o.strike, Number.isInteger(+o.strike) ? 0 : 2)}</td>
+    <td class="n">${fmt(o.qty)}</td><td class="n">${eur(paid(o))}</td><td class="n">${eur(o.mv)}</td><td class="n ${tone(o.pnl)}">${sgnEur(o.pnl)}</td><td class="n neg">${eur(o.posTheta)}</td></tr>`).join('');
+  const tot = k => os.reduce((t, o) => t + (k === 'paid' ? paid(o) : o[k]), 0);
+  return `<div class="card" style="margin-bottom:16px"><header><h2>Options : ${days <= 0 ? 'échéance aujourd\'hui' : `échéance dans ${days} jour${days > 1 ? 's' : ''}`}</h2><p>le ${frDate(mat)}, toutes positions confondues</p></header>
+    <div class="tbl"><table class="m-cd"><thead><tr><th>Sous-jacent</th><th>Position</th><th class="n">Contrats</th><th class="n">Prime payée</th><th class="n">Valeur actuelle</th><th class="n">Résultat</th><th class="n">Coût du temps / jour</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="n">${eur(tot('paid'))}</td><td class="n">${eur(tot('mv'))}</td><td class="n ${tone(tot('pnl'))}">${sgnEur(tot('pnl'))}</td><td class="n neg">${eur(tot('posTheta'))}</td></tr></tfoot></table></div></div>`;
+}
+
 function header(title, sub, tools = '') {
   const m = S.mkt;
   const age = m.lastUpdate ? (Date.now() - Date.parse(m.lastUpdate)) / 60000 : 1e9;
@@ -169,8 +180,9 @@ function viewDashboard(el) {
     ${kpi('Exposition / valeur', fmt(mand.exposureRatio, 2) + ' x', `plafond ${fmt(mand.cap, 1)} x`, capPct > 1 ? 'neg' : '')}
     ${kpi('VaR 99 % à 1 jour', eur(risk.total.var99), `${pct(risk.total.var99 / val.total)} de la valeur, dérivés inclus`)}
   </div>
+  ${optCountdown(val)}
   <div class="grid g21">
-    <div class="card"><header><h2>Performance comparée</h2><p>100 = valeur au ${frDate(hist[0]?.d)}, début du suivi</p></header><div class="chart"><canvas id="perf"></canvas></div></div>
+    <div class="card"><header><h2>Performance comparée</h2><p>Performance depuis le ${frDate(hist[0]?.d)}, début du suivi</p></header><div class="chart"><canvas id="perf"></canvas></div></div>
     <div class="card"><header><h2>Budget de risque</h2><span class="pill ${mand.level}" title="${esc(mand.status)}">${mand.level === 'ok' ? 'Mandat respecté' : esc(mand.status.split(' :')[0].toLowerCase().replace(/^./, c => c.toUpperCase()))}</span></header>
       <div class="kv">
         <div>Plus haut historique</div><div>${eur(mand.hwm)}</div>
@@ -186,7 +198,7 @@ function viewDashboard(el) {
     </div>
   </div>
   <div class="card" style="margin-bottom:16px"><header><h2>Actions en portefeuille</h2><p>${groups.length} lignes, ${eur(val.equity)}</p></header>
-    <div class="tbl"><table><thead><tr><th>Titre</th><th class="n">Quantité</th><th class="n">Prix moyen</th><th class="n">Cours</th><th class="n">Jour</th><th class="n">Valeur</th><th class="n">P&amp;L latent</th><th class="n">Rendement</th><th class="n">Poids</th></tr></thead>
+    <div class="tbl"><table class="m-hold"><thead><tr><th>Titre</th><th class="n">Quantité</th><th class="n">Prix moyen</th><th class="n">Cours</th><th class="n">Jour</th><th class="n">Valeur</th><th class="n">P&amp;L latent</th><th class="n">Rendement</th><th class="n">Poids</th></tr></thead>
     <tbody>${groups.map(g => `<tr><td>${tkCell(g.ticker, g.name, g.side === 'short' ? ' <span class="pill bad">vendeur</span>' : '')}</td>
       <td class="n">${fmt(g.qty)}</td><td class="n">${fmt(g.avg, 2)}</td><td class="n">${fmt(g.last, 2)}</td>
       <td class="n ${tone(g.dayChg)}">${pct(g.dayChg, 2, true)}</td><td class="n">${eur(g.mv)}</td>
@@ -214,17 +226,18 @@ function viewDashboard(el) {
   const base = hist[0];
   if (base) {
     lineChart($('#perf'), hist.map(h => frDate(h.d)), [
-      { label: 'Portefeuille', data: hist.map(h => h.total / base.total * 100) },
-      { label: 'EURO STOXX 50', data: hist.map(h => h.sx5e ? h.sx5e / base.sx5e * 100 : null), borderDash: [4, 3] },
-      { label: 'STOXX Europe 600', data: hist.map(h => h.sxxp ? h.sxxp / base.sxxp * 100 : null), color: css('--c3'), borderDash: [2, 3] },
-    ], { yfmt: v => fmt(v, 0) });
+      { label: 'Portefeuille', data: hist.map(h => h.total / base.total - 1) },
+      { label: 'EURO STOXX 50', data: hist.map(h => h.sx5e ? h.sx5e / base.sx5e - 1 : null), borderDash: [4, 3] },
+      { label: 'STOXX Europe 600', data: hist.map(h => h.sxxp ? h.sxxp / base.sxxp - 1 : null), color: css('--c3'), borderDash: [2, 3] },
+    ], { fmt: v => pct(v, 2, true), yfmt: v => pct(v, 0, true) });
   }
   const sl = new Map();
   for (const s of val.stocks) { const k = mkt.inst.get(s.ticker)?.sleeve || 'AUTRE'; sl.set(k, (sl.get(k) || 0) + s.mv); }
   for (const o of val.options) { const k = mkt.inst.get(o.ticker)?.sleeve || 'AUTRE'; sl.set(k, (sl.get(k) || 0) + o.deltaExp); }
   const arr = [...sl.entries()].sort((a, b) => b[1] - a[1]);
-  lineChart($('#sleeves'), arr.map(a => a[0]), [{ label: 'Exposition', data: arr.map(a => a[1]), color: css('--c1'), borderRadius: 4, borderWidth: 0 }],
-    { type: 'bar', indexAxis: 'y', fmt: v => eur(v), x: { grid: { color: css('--line') }, ticks: { color: css('--ink-3'), callback: v => fmt(v / 1000) + ' k' } }, y: { grid: { display: false }, ticks: { color: css('--ink-2') } } });
+  const SLV = { INDICE: 'Indice (calls)', RISQUEE: 'Risquée', SEMI: 'Semi-conducteurs', ENERGIE: 'Énergie', MONETAIRE: 'Monétaire', PARAPETROLIER: 'Parapétrolier', AUTRE: 'Autre' };
+  lineChart($('#sleeves'), arr.map(a => SLV[a[0]] || a[0]), [{ label: 'Exposition', data: arr.map(a => a[1]), color: css('--c1'), borderRadius: 4, borderWidth: 0 }],
+    { type: 'bar', indexAxis: 'y', fmt: v => eur(v), x: { grid: { color: css('--line') }, ticks: { color: css('--ink-3'), callback: v => Math.abs(v) >= 1e6 ? fmt(v / 1e6, 1) + ' M' : fmt(v / 1000) + ' k' } }, y: { grid: { display: false }, ticks: { color: css('--ink-2') } } });
 }
 
 // ================= Positions =================
@@ -236,7 +249,7 @@ function viewPositions(el) {
   const tabs = [['stock', `Actions (${val.stocks.length})`], ['option', `Options (${val.options.length})`], ['future', `Futures (${val.futures.length})`], ['closed', `Clôturées (${closed.length})`]];
   const btn = p => can ? `<button class="btn sm" data-close="${p.id}">Clôturer</button>` : '';
   let body = '';
-  if (posTab === 'stock') body = `<table><thead><tr><th>ID</th><th>Titre</th><th>Sens</th><th>Date</th><th class="n">Quantité</th><th class="n">Prix d'entrée</th><th class="n">Cours</th><th class="n">Valeur</th><th class="n">P&amp;L</th><th class="n">Rendement</th><th></th></tr></thead><tbody>
+  if (posTab === 'stock') body = `<table class="m-pos"><thead><tr><th>ID</th><th>Titre</th><th>Sens</th><th>Date</th><th class="n">Quantité</th><th class="n">Prix d'entrée</th><th class="n">Cours</th><th class="n">Valeur</th><th class="n">P&amp;L</th><th class="n">Rendement</th><th></th></tr></thead><tbody>
     ${val.stocks.map(s => `<tr><td class="muted">${s.id}</td><td>${tkCell(s.ticker, s.name)}</td><td>${s.side === 'long' ? 'Achat' : 'Vente à découvert'}</td><td>${frDate(s.open_date)}</td>
     <td class="n">${fmt(s.qty)}</td><td class="n">${fmt(s.entry_price, 2)}</td><td class="n">${fmt(s.last, 2)}</td><td class="n">${eur(s.mv)}</td><td class="n ${tone(s.pnl)}">${sgnEur(s.pnl)}</td><td class="n ${tone(s.ret)}">${pct(s.ret, 1, true)}</td><td>${btn(s)}</td></tr>`).join('')}</tbody></table>`;
   if (posTab === 'option') body = `<table><thead><tr><th>ID</th><th>Option</th><th>Sens</th><th class="n">Contrats</th><th class="n">Échéance</th><th class="n">Spot</th><th class="n">Prime payée</th><th class="n">Prix théorique</th><th class="n">Delta</th><th class="n">Valeur</th><th class="n">P&amp;L</th><th></th></tr></thead><tbody>
@@ -523,7 +536,6 @@ function viewTitle(el) {
   el.innerHTML = header('', '') + `
   <a href="#/positions" class="back">← Positions</a>
   <div class="title-head">
-    ${logo(tk, 60)}
     <div style="flex:1;min-width:220px"><h1>${esc(ins.name)}</h1><div class="sub">${esc(tk)}${ins.yahoo ? ' · ' + esc(ins.yahoo) : ''}${ins.sleeve ? ' · poche ' + esc(ins.sleeve.toLowerCase()) : ''}</div></div>
     <div class="num" style="text-align:right"><div class="bigprice">${fmt(last, last < 10 ? 3 : 2)}${ins.currency === 'EUR' && !isIdx ? ' €' : ''}</div><div class="${tone(ch)}" style="font-size:13px;margin-top:6px">${ch == null ? '' : (ch > 0 ? '+' : '') + fmt(last - prev, 2) + ' (' + pct(ch, 2, true) + ') aujourd\'hui'}</div></div>
     ${isIdx ? '' : `<div style="display:flex;gap:10px"><a class="btn buy big" href="#/ordre?tk=${encodeURIComponent(tk)}&side=long">Acheter</a><a class="btn big" href="#/ordre?tk=${encodeURIComponent(tk)}&side=sell">Vendre</a></div>`}
@@ -631,24 +643,27 @@ function viewStress(el) {
   const { data, mkt, val, risk, mand } = S;
   const fields = [['market', 'Choc de marché (EURO STOXX 50)', 0.01], ['betaFloor', 'Bêta plancher en crise', 0.1], ['energy', 'Choc énergie (majors)', 0.01], ['oilServices', 'Choc parapétrolier', 0.01], ['semi', 'Choc semi-conducteurs', 0.01], ['slippage', 'Glissement sous le stop', 0.01], ['window', 'Fenêtre historique (jours)', 1]];
   el.innerHTML = header('Stress tests', 'Simulation seulement, aucun ordre passé. Les paramètres se modifient à gauche.') + `
-  <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,3fr)" id="stg">
+  <div class="grid" style="grid-template-columns:minmax(220px,250px) minmax(0,1fr)" id="stg">
     <div class="card"><header><h2>Paramètres</h2><button class="btn sm" id="rst">Valeurs de l'Excel</button></header><div class="form">
-      ${fields.map(([k, l, st]) => `<label class="f full">${l}<input data-k="${k}" type="number" step="${st}" value="${stressP[k]}"></label>`).join('')}</div></div>
+      ${fields.map(([k, l, st]) => { const p = !['betaFloor', 'window'].includes(k); return `<label class="f full">${l}${p ? ' (%)' : ''}<input data-k="${k}" data-pct="${p ? 1 : ''}" type="number" step="${p ? 1 : st}" value="${p ? +(stressP[k] * 100).toFixed(2) : stressP[k]}"></label>`; }).join('')}</div></div>
     <div><div class="card" style="margin-bottom:16px"><header><h2>Résultats par scénario</h2><p>valeur actuelle ${eur(val.total)}</p></header><div class="tbl" id="st"></div></div>
-    <div class="card"><header><h2>Valeur après choc</h2><p>la ligne rouge est le plancher du mandat</p></header><div class="chart sm"><canvas id="stc"></canvas></div></div></div>
+    <div class="card"><header><h2>Perte par scénario</h2><p>pointillés : seuil d'alerte (or) et plancher (rouge)</p></header><div class="chart sm"><canvas id="stc"></canvas></div></div></div>
   </div>`;
   const run = () => {
     charts.forEach(c => c.destroy()); charts = [];
     const res = C.stress(data, mkt, val, risk, mand, stressP);
-    $('#st').innerHTML = `<table><thead><tr><th>Scénario</th><th class="n">Actions</th><th class="n">Options</th><th class="n">Futures</th><th class="n">P&amp;L</th><th class="n">% valeur</th><th class="n">Valeur après</th><th class="n">Distance au plancher</th></tr></thead>
-    <tbody>${res.map(s => `<tr><td style="min-width:230px"><div class="tk">${esc(s.name)}</div><div class="nm">${esc(s.desc)}</div></td><td class="n ${tone(s.eq)}">${sgnEur(s.eq)}</td><td class="n ${tone(s.opt)}">${sgnEur(s.opt)}</td><td class="n ${tone(s.fut)}">${sgnEur(s.fut)}</td>
+    const hasFut = res.some(s => Math.abs(s.fut) > 0.5);
+    $('#st').innerHTML = `<table><thead><tr><th>Scénario</th><th class="n">Actions</th><th class="n">Options</th>${hasFut ? '<th class="n">Futures</th>' : ''}<th class="n">P&amp;L</th><th class="n">% valeur</th><th class="n">Valeur après</th><th class="n" style="white-space:normal">Distance au plancher</th></tr></thead>
+    <tbody>${res.map(s => `<tr><td style="min-width:170px"><div class="tk">${esc(s.name)}</div><div class="nm">${esc(s.desc)}</div></td><td class="n ${tone(s.eq)}">${sgnEur(s.eq)}</td><td class="n ${tone(s.opt)}">${sgnEur(s.opt)}</td>${hasFut ? `<td class="n ${tone(s.fut)}">${sgnEur(s.fut)}</td>` : ''}
       <td class="n ${tone(s.pnl)}"><b>${sgnEur(s.pnl)}</b></td><td class="n ${tone(s.pctValue)}">${pct(s.pctValue, 1)}</td><td class="n">${eur(s.after)}</td><td class="n ${s.distFloor < 0 ? 'neg' : ''}">${eur(s.distFloor)}</td></tr>`).join('')}</tbody></table>
     <p class="prose" style="margin-top:10px">Les options sont repricées en Black-Scholes avec le sous-jacent choqué. Le scénario historique applique les expositions actuelles (delta des options) au pire enchaînement de séances de l'année écoulée.</p>`;
-    lineChart($('#stc'), res.map(s => s.name), [{ label: 'Valeur après choc', data: res.map(s => s.after), borderWidth: 0, borderRadius: 4, backgroundColor: res.map(s => s.after < mand.floor ? css('--neg') : css('--c1')) }],
-      { type: 'bar', fmt: v => eur(v), y: { min: Math.floor(Math.min(mand.floor * 0.9, ...res.map(s => s.after)) / 50000) * 50000 },
-        plugins: [{ id: 'floor', afterDraw: c => { const y = c.scales.y.getPixelForValue(mand.floor); const ctx = c.ctx; ctx.save(); ctx.strokeStyle = css('--neg'); ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(c.chartArea.left, y); ctx.lineTo(c.chartArea.right, y); ctx.stroke(); ctx.restore(); } }] });
+    const toAlert = val.total - mand.alertLevel, toFloor = val.total - mand.floor;
+    const hline = (c, v, col) => { const y = c.scales.y.getPixelForValue(v); const ctx = c.ctx; ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(c.chartArea.left, y); ctx.lineTo(c.chartArea.right, y); ctx.stroke(); ctx.restore(); };
+    lineChart($('#stc'), res.map(s => s.name), [{ label: 'Perte', data: res.map(s => Math.max(0, -s.pnl)), borderWidth: 0, borderRadius: 4, backgroundColor: res.map(s => -s.pnl >= toFloor ? css('--neg') : -s.pnl >= toAlert ? css('--warn') : css('--c1')) }],
+      { type: 'bar', fmt: v => eur(-v), yfmt: v => fmt(v / 1000) + ' k', y: { min: 0, suggestedMax: toFloor * 1.1 },
+        plugins: [{ id: 'lines', afterDraw: c => { hline(c, toAlert, css('--gold')); hline(c, toFloor, css('--neg')); } }] });
   };
-  $$('[data-k]', el).forEach(i => i.oninput = () => { stressP[i.dataset.k] = +i.value; run(); });
+  $$('[data-k]', el).forEach(i => i.oninput = () => { stressP[i.dataset.k] = i.dataset.pct ? +i.value / 100 : +i.value; run(); });
   $('#rst').onclick = () => { stressP = { ...C.DEFAULT_STRESS }; render(); };
   run();
 }
@@ -750,11 +765,11 @@ function viewMandate(el) {
     ${kpi('Objectifs atteints', counts.tgt, 'vente, produit placé en ERNX', counts.tgt ? 'pos' : '')}
     ${kpi('À surveiller', counts.watch, 'pré-alerte', counts.watch ? 'neg' : '')}
   </div>
-  <div class="card" style="margin-bottom:16px"><header><h2>Règles de sortie par titre</h2><p>stop ${pct(val.set.stop_loss, 0)}, objectif ${pct(val.set.sell_target, 0, true)}, pré-alerte à ${pct(val.set.early_warning, 0)}</p></header><div class="tbl"><table>
+  <div class="card" style="margin-bottom:16px"><header><h2>Règles de sortie par titre</h2><p>stop ${pct(val.set.stop_loss, 0)}, objectif ${pct(val.set.sell_target, 0, true)}, pré-alerte à ${pct(val.set.early_warning, 0)}</p></header><div class="tbl"><table class="m-alert">
     <thead><tr><th>Titre</th><th class="n">Quantité</th><th class="n">Prix moyen</th><th class="n">Cours</th><th class="n">Rendement</th><th class="n">Stop</th><th class="n">Objectif</th><th class="n">Distance stop</th><th class="n">Distance objectif</th><th>Statut</th>${can ? '<th>Stop relevé</th>' : ''}</tr></thead>
     <tbody>${al.map(a => `<tr><td><div class="tk">${esc(a.ticker)}</div><div class="nm">${esc(a.name)}</div></td><td class="n">${fmt(a.qty)}</td><td class="n">${fmt(a.avg, 2)}</td><td class="n">${fmt(a.last, 2)}</td><td class="n ${tone(a.ret)}">${pct(a.ret, 1, true)}</td>
-      <td class="n">${fmt(a.stop, 2)}</td><td class="n">${fmt(a.target, 2)}</td><td class="n">${pct(a.distStop)}</td><td class="n">${pct(a.distTarget)}</td><td><span class="pill ${a.level}">${a.status}</span></td>
-      ${can ? `<td><input data-stop="${esc(a.ticker)}" aria-label="Stop relevé ${esc(a.ticker)}" type="number" step="any" value="${a.raised ?? ''}" placeholder="aucun" style="width:96px;padding:4px 8px"></td>` : ''}</tr>`).join('')}</tbody></table></div></div>
+      ${a.rule ? `<td class="n">${fmt(a.stop, 2)}</td><td class="n">${fmt(a.target, 2)}</td><td class="n">${pct(a.distStop)}</td><td class="n">${pct(a.distTarget)}</td>` : '<td></td><td></td><td></td><td></td>'}<td><span class="pill ${a.level}">${a.status}</span></td>
+      ${can ? (a.rule ? `<td><input data-stop="${esc(a.ticker)}" aria-label="Stop relevé ${esc(a.ticker)}" type="number" step="any" value="${a.raised ?? ''}" placeholder="aucun" style="width:96px;padding:4px 8px"></td>` : '<td></td>') : ''}</tr>`).join('')}</tbody></table></div></div>
   <div class="grid g2">
     ${noteCard('mandat', 'Le mandat', can)}
     <div style="display:none"><p><b>Objectif.</b> +10 % à +15 % sur l'horizon du projet, volatilité annuelle visée de 28 % à 30 %. On passe d'un portefeuille de variance minimale (10,4 %) à une exposition directionnelle avec levier. Tripler la volatilité ne triple pas le gain attendu, cela triple la dispersion des résultats possibles.</p>
