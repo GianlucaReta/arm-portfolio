@@ -1,6 +1,6 @@
 // ARM Portfolio Web : interface
 import * as C from './calc.js?v=8';
-import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=11';
+import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=12';
 import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=8';
 
 // ---------- Outils d'affichage ----------
@@ -137,6 +137,48 @@ function optCountdown(val) {
     <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="n">${eur(tot('paid'))}</td><td class="n">${eur(tot('mv'))}</td><td class="n ${tone(tot('pnl'))}">${sgnEur(tot('pnl'))}</td><td class="n neg">${eur(tot('posTheta'))}</td></tr></tfoot></table></div></div>`;
 }
 
+// repères des grandes décisions sur un graphique daté (dates de l'historique)
+const MILESTONES = [['2026-09-17', 'Défensif'], ['2026-10-06', 'Agressif'], ['2026-10-31', 'Barbell'], ['2026-12-01', 'Rebond']];
+function milestones(hist) {
+  const marks = MILESTONES.map(([d, l]) => [hist.findIndex(h => h.d >= d), tr(l)]).filter(([i]) => i >= 0);
+  return { id: 'milestones', afterDatasetsDraw: c => {
+    const ctx = c.ctx, a = c.chartArea; ctx.save(); ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textBaseline = 'top';
+    for (const [i, l] of marks) {
+      const x = c.scales.x.getPixelForValue(i);
+      ctx.strokeStyle = css('--ink-3'); ctx.globalAlpha = .45; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke();
+      ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.fillStyle = css('--ink-2'); ctx.fillText(l, Math.min(x + 4, a.right - ctx.measureText(l).width), a.top + 2);
+    }
+    ctx.restore(); } };
+}
+
+// attribution du résultat depuis l'origine : réalisé + latent, par poche
+function attribution() {
+  const { data, val, mkt } = S;
+  const SLV = { INDICE: 'Indice', RISQUEE: 'Poche risquée', SEMI: 'Semi-conducteurs', ENERGIE: 'Énergie', MONETAIRE: 'Monétaire', PARAPETROLIER: 'Parapétrolier' };
+  const g = new Map(); const add = (k, v) => g.set(k, (g.get(k) || 0) + v);
+  const unreal = new Map([...val.stocks, ...val.options, ...val.futures].map(x => [x.id, x.pnl]));
+  for (const p of data.positions) {
+    const v = (+p.realised || 0) + (p.status === 'open' ? (unreal.get(p.id) || 0) : 0);
+    if (p.kind === 'option') add('Options', v);
+    else if (p.kind === 'future') add('Futures', v);
+    else add(SLV[mkt.inst.get(p.ticker)?.sleeve] || 'Lignes vendues', v);
+  }
+  const total = val.total - val.set.initial_capital;
+  const gap = total - [...g.values()].reduce((t, v) => t + v, 0);
+  if (Math.abs(gap) > 1) add('Écart (frais, arrondis)', gap);
+  return { rows: [...g.entries()].sort((a, b) => b[1] - a[1]), total };
+}
+
+// backtesting de la VaR 99 % : perte du lendemain contre VaR annoncée la veille
+function backtest(hist) {
+  const pts = [];
+  for (let t = 0; t + 1 < hist.length; t++) { const v = +hist[t].var99; if (!(v > 0)) continue; const pnl = hist[t + 1].total - hist[t].total; pts.push({ d: hist[t + 1].d, pnl, var: v, exc: pnl < -v }); }
+  const n = pts.length, x = pts.filter(p => p.exc).length;
+  let cdf = 0, c = 1; for (let k = 0; k <= x; k++) { cdf += c * Math.pow(0.01, k) * Math.pow(0.99, n - k); c = c * (n - k) / (k + 1); }
+  const zone = cdf < 0.95 ? 'ok' : cdf < 0.9999 ? 'warn' : 'bad';
+  return { pts, n, x, expected: 0.01 * n, cdf, zone };
+}
+
 function header(title, sub, tools = '') {
   const m = S.mkt;
   const age = m.lastUpdate ? (Date.now() - Date.parse(m.lastUpdate)) / 60000 : 1e9;
@@ -229,7 +271,7 @@ function viewDashboard(el) {
       { label: 'Portefeuille', data: hist.map(h => h.total / base.total - 1) },
       { label: 'EURO STOXX 50', data: hist.map(h => h.sx5e ? h.sx5e / base.sx5e - 1 : null), borderDash: [4, 3] },
       { label: 'STOXX Europe 600', data: hist.map(h => h.sxxp ? h.sxxp / base.sxxp - 1 : null), color: css('--c3'), borderDash: [2, 3] },
-    ], { fmt: v => pct(v, 2, true), yfmt: v => pct(v, 0, true) });
+    ], { fmt: v => pct(v, 2, true), yfmt: v => pct(v, 0, true), plugins: [milestones(hist)] });
   }
   const sl = new Map();
   for (const s of val.stocks) { const k = mkt.inst.get(s.ticker)?.sleeve || 'AUTRE'; sl.set(k, (sl.get(k) || 0) + s.mv); }
@@ -430,6 +472,7 @@ function viewOrder(el) {
     const sim = { ...S.data, positions: [...S.data.positions, { ...p, side: s < 0 ? 'short' : 'long', id: -1, status: 'open' }], transactions: [...S.data.transactions, { amount: flow }] };
     const v1 = C.valuePortfolio(sim, mkt); const r1 = C.riskModel(sim, mkt, v1, { sims: 0 });
     const v0 = S.val, r0 = S.risk;
+    const m1 = C.mandate(sim, v1); const crash0 = C.stress(S.data, mkt, v0, r0, S.mand)[0].pnl, crash1 = C.stress(sim, mkt, v1, r1, m1)[0].pnl;
     const row = (l, a, b, f2 = eur) => `<div>${l}</div><div>${f2(a)} <span class="muted">→</span> <b>${f2(b)}</b></div>`;
     let extra = '';
     if (p.kind === 'option') { const gk = p._greeks; extra = `<div>Prix théorique Black-Scholes</div><div>${fmt(gk.price, 4)}</div><div>Delta / Gamma / Vega</div><div>${fmt(gk.delta, 3)} / ${fmt(gk.gamma, 4)} / ${fmt(gk.vega, 3)}</div>`; }
@@ -440,7 +483,9 @@ function viewOrder(el) {
       ${row('Exposition / valeur', v0.exposureRatio, v1.exposureRatio, x => fmt(x, 2) + ' x')}
       ${row('Bêta total', r0.total.beta, r1.total.beta, x => fmt(x, 2))}
       ${row('VaR 99 % 1 jour (paramétrique)', r0.total.var99, r1.total.var99)}
-      ${row('Volatilité annuelle totale', r0.total.annualVol, r1.total.annualVol, x => pct(x))}</div>`;
+      ${row('Volatilité annuelle totale', r0.total.annualVol, r1.total.annualVol, x => pct(x))}
+      ${row('Perte en krach corrélé (stress)', crash0, crash1, x => sgnEur(x))}
+      ${row('Marge avant coupure', v0.total - S.mand.floor, v1.total - m1.floor)}</div>`;
     // contrôles du mandat
     const set = v0.set;
     if (p.kind === 'stock' && p.side === 'short') checks.push(['bad', "Tu ne détiens pas ce titre : ce serait une vente à découvert, interdite par le mandat."]);
@@ -631,6 +676,18 @@ function viewRisk(el) {
   const labels = bins.map((_, i) => lo + (i + .5) * w);
   lineChart($('#mc'), labels.map(x => fmt(x / 1000) + ' k'), [{ label: 'Tirages', data: bins, borderWidth: 0, borderRadius: 2,
     backgroundColor: labels.map(x => x <= -r.mc.var99 ? css('--neg') : css('--c1')) }], { type: 'bar', fmt: v => fmt(v) + ' tirages', x: { ticks: { color: css('--ink-3'), maxTicksLimit: 8 } } });
+  { const bt = backtest(S.data.history); if (bt.n) {
+    const zl = { ok: 'Zone verte', warn: 'Zone orange', bad: 'Zone rouge' }[bt.zone];
+    el.insertAdjacentHTML('beforeend', `<div class="card" style="margin-top:16px"><header><h2>Backtesting de la VaR 99 %</h2><span class="pill ${bt.zone}">${zl}</span></header>
+      <div class="grid g21" style="margin:0"><div class="chart"><canvas id="bt"></canvas></div><div class="kv" style="align-self:start">
+      <div>Jours testés</div><div>${fmt(bt.n)}</div><div>Dépassements observés</div><div>${fmt(bt.x)}</div><div>Dépassements attendus (1 %)</div><div>${fmt(bt.expected, 1)}</div>
+      <div>Probabilité d'en voir ${fmt(bt.x)} ou moins</div><div>${pct(bt.cdf, 1)}</div></div></div>
+      <p class="prose" style="margin-top:10px">Chaque barre est la variation de valeur d'un jour, comparée à la VaR 99 % calculée la veille (ligne). Zones de Bâle : verte tant que le nombre de dépassements reste plausible à 95 %, orange jusqu'à 99,99 %, rouge au-delà.</p></div>`);
+    lineChart($('#bt'), bt.pts.map(p => frDate(p.d)), [
+      { type: 'bar', label: 'Variation du jour', data: bt.pts.map(p => p.pnl), borderWidth: 0, borderRadius: 2, backgroundColor: bt.pts.map(p => p.exc ? css('--neg') : css('--c1')) },
+      { type: 'line', label: 'VaR 99 % de la veille', data: bt.pts.map(p => -p.var), color: css('--ink'), borderWidth: 1.5, borderDash: [4, 3], stepped: true },
+    ], { type: 'bar', fmt: v => sgnEur(v), yfmt: v => fmt(v / 1000) + ' k' });
+  } }
   const hf = () => { const h = C.hedge(val, r, mkt, +$('#tb').value || 0);
     $('#hedge').innerHTML = `<div class="kv"><div>Bêta total actuel</div><div>${fmt(r.total.beta, 2)}</div><div>Niveau de l'indice</div><div>${fmt(h.S, 2)}</div>
     <div>Contrats exacts</div><div>${fmt(h.contracts, 2)}</div><div class="strong">Ordre à passer</div><div class="strong">${h.rounded === 0 ? 'aucun' : `${h.side === 'short' ? 'vendre' : 'acheter'} ${Math.abs(h.rounded)} FESX`}</div><div>Bêta résiduel</div><div>${fmt(h.residualBeta, 3)}</div></div>`; };
@@ -732,9 +789,14 @@ function viewHistory(el) {
     <div class="card"><header><h2>Valeur du portefeuille</h2><p>en euros</p></header><div class="chart"><canvas id="hv"></canvas></div></div>
     <div class="card"><header><h2>Repli depuis le plus haut</h2><p>drawdown</p></header><div class="chart"><canvas id="hd"></canvas></div><p class="prose" style="margin-top:10px">Écart entre la valeur du jour et le plus haut atteint. C'est la mesure qui pilote le mandat : sous la ligne d'alerte, la moitié de la poche risquée passe en ERNX ; sous le plancher, tout le levier est coupé.</p></div>
   </div>
+  <div class="card" style="margin-bottom:16px"><header><h2>D'où vient le résultat</h2><p>réalisé et latent depuis l'origine, par poche</p></header><div class="chart"><canvas id="att"></canvas></div><p class="prose" style="margin-top:10px">Chaque barre part de la fin de la précédente : la dernière donne le résultat total depuis le capital initial.</p></div>
   <div class="card"><header><h2>Journal des transactions</h2><input id="tf" type="search" aria-label="Filtrer le journal" autocomplete="off" placeholder="Filtrer (titre, type, motif)…" style="max-width:260px" value="${esc(txFilter)}"></header>
     <div class="tbl" id="tt"></div></div>`;
   lineChart($('#hv'), h.map(x => frDate(x.d)), [{ label: 'Valeur', data: h.map(x => x.total), fill: 'origin', backgroundColor: css('--accent-soft') }], { fmt: v => eur(v), yfmt: v => fmt(v / 1000) + ' k' });
+  { const a = attribution(); let run = 0; const steps = a.rows.map(([k, v]) => { const b = [run, run + v]; run += v; return [k, b, v]; });
+    lineChart($('#att'), [...steps.map(s => s[0]), 'Total'], [{ label: 'Contribution', data: [...steps.map(s => s[1]), [0, a.total]], borderWidth: 0, borderRadius: 3,
+      backgroundColor: [...steps.map(s => s[2] >= 0 ? css('--pos') : css('--neg')), css('--ink')] }],
+      { type: 'bar', label: c => { const v = c.raw[1] - c.raw[0]; return `${c.label} : ${sgnEur(v)}`; }, yfmt: v => fmt(v / 1000) + ' k', x: { grid: { display: false }, ticks: { color: css('--ink-3'), autoSkip: false, maxRotation: 35, font: { size: 11 } } } }); }
   const st = S.val.set;
   lineChart($('#hd'), h.map(x => frDate(x.d)), [
     { label: 'Repli', data: dd, color: css('--neg'), fill: 'origin', backgroundColor: css('--neg-soft') },

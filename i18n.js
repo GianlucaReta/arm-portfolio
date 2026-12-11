@@ -1,7 +1,7 @@
 // ARM Portfolio Web : langue de l'interface (anglais par défaut, français en option, ?lang=fr|en dans l'adresse)
 // Principe : l'interface est écrite en français ; en anglais, chaque texte affiché est traduit
 // à la volée grâce au dictionnaire en.js (les nombres variables sont remplacés par {0}, {1}...).
-import { EN, EN_RX } from './en.js?v=11';
+import { EN, EN_RX } from './en.js?v=12';
 
 export let LANG = (() => { try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'fr' || q === 'en') { localStorage.setItem('arm-lang', q); return q; } return localStorage.getItem('arm-lang') === 'fr' ? 'fr' : 'en'; } catch (e) { return 'en'; } })();
 if (typeof document !== 'undefined') document.documentElement.lang = LANG;
@@ -37,7 +37,7 @@ function walk(root) {
   if (root.nodeType === 3) { const v = tr(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; return; }
   if (root.nodeType !== 1 || root.closest?.('[data-notr], textarea, script, style')) return;
   for (const a of ATTRS) if (root.hasAttribute?.(a)) { const v = tr(root.getAttribute(a)); if (v !== root.getAttribute(a)) root.setAttribute(a, v); }
-  const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => n.nodeType === 1 && n.matches('[data-notr], textarea, script, style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => { if (n.nodeType === 1 && n.matches('textarea[placeholder]')) n.placeholder = tr(n.placeholder); return n.nodeType === 1 && n.matches('[data-notr], textarea, script, style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } });
   let n; while ((n = it.nextNode())) {
     if (n.nodeType === 3) { const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
     else for (const a of ATTRS) if (n.hasAttribute(a)) { const v = tr(n.getAttribute(a)); if (v !== n.getAttribute(a)) n.setAttribute(a, v); }
