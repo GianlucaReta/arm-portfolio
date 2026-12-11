@@ -1,6 +1,6 @@
 // ARM Portfolio Web : interface
 import * as C from './calc.js?v=8';
-import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=12';
+import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=13';
 import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=8';
 
 // ---------- Outils d'affichage ----------
@@ -16,6 +16,7 @@ const fmt = (x, d = 0, o = {}) => {
 const eur = (x, d = 0) => (x == null || !isFinite(x)) ? '' : fmt(x, d) + ' €';
 const pct = (x, d = 1, sign = false) => (x == null || !isFinite(x)) ? '' : (sign && x > 0 ? '+' : '') + fmt(x * 100, d) + ' %';
 const sgnEur = (x, d = 0) => (x > 0 ? '+' : '') + eur(x, d);
+const stl = s => s === 'OK' ? s : String(s).charAt(0) + String(s).slice(1).toLowerCase();
 const tone = x => x > 0 ? 'pos' : x < 0 ? 'neg' : '';
 const frDate = s => s ? new Date(s.length <= 10 ? s + 'T12:00:00' : s).toLocaleDateString(LOC()) : '';
 const frDateTime = s => s ? new Date(s).toLocaleString(LOC(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -76,7 +77,7 @@ function renderTicker() {
 
 function renderNav() {
   const r = route() === 'titre' ? 'positions' : route();
-  const link = ([k, label, ic]) => `<a href="#/${k}" class="${k === r ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[ic]}</svg>${label}</a>`;
+  const link = ([k, label, ic]) => `<a href="#/${k}" class="${k === r ? 'on' : ''}">${label}</a>`;
   $('#menu').innerHTML = ROUTES.filter(x => !x[4]).map(link).join('');
   $('#mnav').innerHTML = ROUTES.filter(x => !x[4]).map(([k, label]) => `<a href="#/${k}" class="${k === r ? 'on' : ''}">${label}</a>`).join('');
   const u = store.user;
@@ -142,7 +143,7 @@ const MILESTONES = [['2026-09-17', 'Défensif'], ['2026-10-06', 'Agressif'], ['2
 function milestones(hist) {
   const marks = MILESTONES.map(([d, l]) => [hist.findIndex(h => h.d >= d), tr(l)]).filter(([i]) => i >= 0);
   return { id: 'milestones', afterDatasetsDraw: c => {
-    const ctx = c.ctx, a = c.chartArea; ctx.save(); ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textBaseline = 'top';
+    const ctx = c.ctx, a = c.chartArea; ctx.save(); ctx.font = '600 11px "Avenir Next", Avenir, "Nunito Sans", sans-serif'; ctx.textBaseline = 'top';
     for (const [i, l] of marks) {
       const x = c.scales.x.getPixelForValue(i);
       ctx.strokeStyle = css('--ink-3'); ctx.globalAlpha = .45; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke();
@@ -191,16 +192,23 @@ const kpi = (l, v, s = '', cls = '') => `<div class="kpi"><div class="l">${l}</d
 
 function lineChart(canvas, labels, sets, opts = {}) {
   const ink3 = css('--ink-3'), line = css('--line');
+  Chart.defaults.font.family = '"Avenir Next", Avenir, "Nunito Sans", sans-serif';
+  const ends = (opts.type || 'line') === 'line' && sets.length > 1 && !opts.indexAxis;
+  // style presse : nom de chaque courbe écrit au bout de la courbe, à la place de la légende
+  const endLabels = { id: 'endLabels', afterDatasetsDraw: c => { const ctx = c.ctx; ctx.save(); ctx.font = '600 11px "Avenir Next", Avenir, "Nunito Sans", sans-serif'; ctx.textBaseline = 'middle';
+    const ys = []; c.data.datasets.forEach((d, i) => { const m = c.getDatasetMeta(i); if (m.hidden) return; const pts = m.data.filter((p, k) => d.data[k] != null); const p = pts[pts.length - 1]; if (!p) return;
+      let y = p.y; while (ys.some(v => Math.abs(v - y) < 13)) y += 13; ys.push(y); ctx.fillStyle = d.borderColor; ctx.fillText(d.label, c.chartArea.right + 8, y); });
+    ctx.restore(); } };
   const ch = new Chart(canvas, {
-    type: opts.type || 'line', plugins: opts.plugins || [],
-    data: { labels: labels.map(l => typeof l === 'string' ? tr(l) : l), datasets: sets.map((s, i) => ({ borderWidth: 2, pointRadius: 0, tension: 0.15, borderColor: s.color || css('--c' + (i + 1)), backgroundColor: s.fill || s.color || css('--c' + (i + 1)), ...s, label: tr(s.label) })) },
+    type: opts.type || 'line', plugins: [...(opts.plugins || []), ...(ends ? [endLabels] : [])],
+    data: { labels: labels.map(l => typeof l === 'string' ? tr(l) : l), datasets: sets.map((s, i) => ({ borderWidth: 1.6, pointRadius: 0, pointHoverRadius: 3, tension: 0.1, borderColor: s.color || css('--c' + (i + 1)), backgroundColor: s.fill || s.color || css('--c' + (i + 1)), ...s, label: tr(s.label) })) },
     options: {
-      responsive: true, maintainAspectRatio: false, animation: opts.animate === false ? false : { duration: 900, easing: 'easeOutQuart' }, interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { display: sets.length > 1, position: 'bottom', labels: { color: css('--ink-2'), boxWidth: 12, boxHeight: 2, font: { family: 'Inter', size: 12 } } },
+      responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { right: ends ? 118 : 0 } },
+      plugins: { legend: { display: sets.length > 1 && !ends, position: 'bottom', labels: { color: css('--ink-2'), boxWidth: 12, boxHeight: 2, font: { family: 'Avenir Next, Avenir, Nunito Sans, sans-serif', size: 12 } } },
         tooltip: { filter: opts.tfilter, callbacks: { label: opts.label || (c => `${c.dataset.label} : ${opts.fmt ? opts.fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y) : fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y, 2)}`) } } },
       scales: {
         x: { grid: { display: false }, ticks: { color: ink3, maxTicksLimit: 8, font: { size: 11 } }, border: { color: line }, ...(opts.x || {}) },
-        y: { grid: { color: line }, ticks: { color: ink3, font: { size: 11 }, callback: opts.yfmt || (v => fmt(v)) }, border: { display: false }, ...(opts.y || {}) },
+        y: { grid: { color: line, lineWidth: 0.6 }, ticks: { color: ink3, font: { size: 11 }, callback: opts.yfmt || (v => fmt(v)) }, border: { display: false }, ...(opts.y || {}) },
       },
       indexAxis: opts.indexAxis || 'x',
     },
@@ -224,7 +232,7 @@ function viewDashboard(el) {
   </div>
   <div class="grid g21">
     <div class="card"><header><h2>Performance comparée</h2><p>Performance depuis le ${frDate(hist[0]?.d)}, début du suivi</p></header><div class="chart"><canvas id="perf"></canvas></div></div>
-    <div class="card"><header><h2>Budget de risque</h2><span class="pill ${mand.level}" title="${esc(mand.status)}">${mand.level === 'ok' ? 'Mandat respecté' : esc(mand.status.split(' :')[0].toLowerCase().replace(/^./, c => c.toUpperCase()))}</span></header>
+    <div class="card hl"><header><h2>Budget de risque</h2><span class="pill ${mand.level}" title="${esc(mand.status)}">${mand.level === 'ok' ? 'Mandat respecté' : esc(mand.status.split(' :')[0].toLowerCase().replace(/^./, c => c.toUpperCase()))}</span></header>
       <div class="kv">
         <div>Plus haut historique</div><div>${eur(mand.hwm)}</div>
         <div>Plancher actuel</div><div>${eur(mand.floor)}</div>
@@ -596,7 +604,7 @@ function viewTitle(el) {
       ${opts.map(o => `<div class="note">${o.side === 'long' ? 'Achat' : 'Vente'} ${fmt(o.qty)} ${o.opt_type === 'call' ? 'Call' : 'Put'} ${fmt(o.strike)}, échéance ${frDate(o.maturity)}. Valeur ${eur(o.mv)}, P&amp;L <span class="${tone(o.pnl)}">${sgnEur(o.pnl)}</span>.</div>`).join('')}
       ${futs.map(f => `<div class="note">Future ${f.side === 'long' ? 'acheteur' : 'vendeur'} ${fmt(f.qty)} contrats, notionnel ${eur(f.notional)}.</div>`).join('')}
       ${!opts.length && !futs.length ? '<div class="note">Aucune option ni aucun future ouvert sur ce titre.</div>' : ''}
-      ${al ? `<div class="kv" style="margin-top:10px"><div>Règle stop / objectif</div><div><span class="pill ${al.level}">${al.status}</span></div>${al.rule ? `<div>Stop</div><div>${fmt(al.stop, 2)}</div><div>Objectif</div><div>${fmt(al.target, 2)}</div>` : ''}</div>` : ''}
+      ${al ? `<div class="kv" style="margin-top:10px"><div>Règle stop / objectif</div><div><span class="pill ${al.level}">${stl(al.status)}</span></div>${al.rule ? `<div>Stop</div><div>${fmt(al.stop, 2)}</div><div>Objectif</div><div>${fmt(al.target, 2)}</div>` : ''}</div>` : ''}
     </div>
   </div>`;
   $$('#tr button').forEach(b => b.onclick = () => { titleRange = +b.dataset.n; render(); });
@@ -822,7 +830,7 @@ function viewMandate(el) {
   const counts = { stop: al.filter(a => a.status === 'STOP ATTEINT').length, tgt: al.filter(a => a.status === 'OBJECTIF ATTEINT').length, watch: al.filter(a => a.level === 'warn').length };
   el.innerHTML = header('Mandat et alertes', 'Mandat du 06/10/2026, budget de risque élargi le 31/10, plafond d\'exposition porté à 3 le 01/12') + `
   <div class="kpis">
-    ${kpi('Statut', `<span class="pill ${mand.level}">${esc(mand.status.split(' :')[0])}</span>`, esc(mand.status.split(' : ')[1] || ''))}
+    ${kpi('Statut', `<span class="pill ${mand.level}">${esc(stl(mand.status.split(' :')[0]))}</span>`, esc(mand.status.split(' : ')[1] || ''))}
     ${kpi('Stops atteints', counts.stop, 'vente totale au stop', counts.stop ? 'neg' : '')}
     ${kpi('Objectifs atteints', counts.tgt, 'vente, produit placé en ERNX', counts.tgt ? 'pos' : '')}
     ${kpi('À surveiller', counts.watch, 'pré-alerte', counts.watch ? 'neg' : '')}
@@ -830,7 +838,7 @@ function viewMandate(el) {
   <div class="card" style="margin-bottom:16px"><header><h2>Règles de sortie par titre</h2><p>stop ${pct(val.set.stop_loss, 0)}, objectif ${pct(val.set.sell_target, 0, true)}, pré-alerte à ${pct(val.set.early_warning, 0)}</p></header><div class="tbl"><table class="m-alert">
     <thead><tr><th>Titre</th><th class="n">Quantité</th><th class="n">Prix moyen</th><th class="n">Cours</th><th class="n">Rendement</th><th class="n">Stop</th><th class="n">Objectif</th><th class="n">Distance stop</th><th class="n">Distance objectif</th><th>Statut</th>${can ? '<th>Stop relevé</th>' : ''}</tr></thead>
     <tbody>${al.map(a => `<tr><td><div class="tk">${esc(a.ticker)}</div><div class="nm">${esc(a.name)}</div></td><td class="n">${fmt(a.qty)}</td><td class="n">${fmt(a.avg, 2)}</td><td class="n">${fmt(a.last, 2)}</td><td class="n ${tone(a.ret)}">${pct(a.ret, 1, true)}</td>
-      ${a.rule ? `<td class="n">${fmt(a.stop, 2)}</td><td class="n">${fmt(a.target, 2)}</td><td class="n">${pct(a.distStop)}</td><td class="n">${pct(a.distTarget)}</td>` : '<td></td><td></td><td></td><td></td>'}<td><span class="pill ${a.level}">${a.status}</span></td>
+      ${a.rule ? `<td class="n">${fmt(a.stop, 2)}</td><td class="n">${fmt(a.target, 2)}</td><td class="n">${pct(a.distStop)}</td><td class="n">${pct(a.distTarget)}</td>` : '<td></td><td></td><td></td><td></td>'}<td><span class="pill ${a.level}">${stl(a.status)}</span></td>
       ${can ? (a.rule ? `<td><input data-stop="${esc(a.ticker)}" aria-label="Stop relevé ${esc(a.ticker)}" type="number" step="any" value="${a.raised ?? ''}" placeholder="aucun" style="width:96px;padding:4px 8px"></td>` : '<td></td>') : ''}</tr>`).join('')}</tbody></table></div></div>
   <div class="grid g2">
     ${noteCard('mandat', 'Le mandat', can)}

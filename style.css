@@ -6,7 +6,7 @@
   --side: #0F1B33; --side-ink: #C3CAD8;
   --c1: #A9824A; --c2: #0F1B33; --c3: #8D93A1; --c4: #1D7348; --c5: #6A5AA6; --c6: #B0302A;
   --radius: 6px; --shadow: none;
-  --serif: "Newsreader", Georgia, serif; --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: "Bodoni Moda", "Didot", Georgia, serif; --font: "Avenir Next", "Avenir", "Nunito Sans", system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -207,7 +207,7 @@ textarea { resize: vertical; min-height: 72px; }
 .pill.live, .tools .pill { font-size: 13.5px; padding: 7px 14px; font-weight: 600; }
 .kv small.help { display: block; font-size: 11.5px; color: var(--ink-3); font-weight: 400; margin-top: 2px; line-height: 1.35; }
 .setin { display: inline-flex; align-items: center; gap: 6px; } .setin input { width: 110px; padding: 4px 8px; text-align: right; } .setin em { font-style: normal; color: var(--ink-3); font-size: 12px; width: 12px; }
-.note-edit { width: 100%; min-height: 320px; font: 13px/1.55 Inter, system-ui, sans-serif; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); resize: vertical; box-sizing: border-box; }
+.note-edit { width: 100%; min-height: 320px; font: 13px/1.55 var(--font); padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); resize: vertical; box-sizing: border-box; }
 .card > header .btn.sm { margin-left: auto; }
 
 .legend-note { font-size: 12px; color: var(--ink-3); margin: 10px 0 0; }
@@ -230,3 +230,47 @@ button, a, .choice, .seg button { touch-action: manipulation; }
   table.m-pos :is(th,td):nth-child(1), table.m-pos :is(th,td):nth-child(3), table.m-pos :is(th,td):nth-child(4), table.m-pos :is(th,td):nth-child(5), table.m-pos :is(th,td):nth-child(6), table.m-pos :is(th,td):nth-child(7), table.m-pos :is(th,td):nth-child(10),
   table.m-alert :is(th,td):nth-child(2), table.m-alert :is(th,td):nth-child(3), table.m-alert :is(th,td):nth-child(4), table.m-alert :is(th,td):nth-child(5), table.m-alert :is(th,td):nth-child(6), table.m-alert :is(th,td):nth-child(7), table.m-alert :is(th,td):nth-child(9), table.m-alert :is(th,td):nth-child(11) { display: none; }
 }
+
+/* ================= Refonte éditoriale : rapport de gestion plutôt que tableau de bord ================= */
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #F4EFE6; --panel-2: #ECE5D8; --line: #DDD4C4; } }
+:root[data-theme="light"] { --bg: #F4EFE6; --panel-2: #ECE5D8; --line: #DDD4C4; }
+body { font-size: 14.5px; }
+h1 { font-weight: 500; letter-spacing: 0; }
+h2 { font-size: 23px; font-weight: 500; }
+/* sections posées sur le papier, séparées par un filet */
+.card { background: transparent; border: 0; border-top: 1px solid var(--ink); border-radius: 0; padding: 14px 0 6px; box-shadow: none; }
+.card > header { margin-bottom: 12px; }
+.card.hl { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--ink); padding: 16px 22px 18px; }
+.grid { gap: 36px; margin-bottom: 32px; }
+.tbl { margin: 0; padding: 0; background: none; }
+.card.hl .tbl { margin: 0 -22px; padding: 0 22px; }
+th { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--ink-3); border-bottom: 1px solid var(--ink); }
+tbody tr:hover td { background: rgba(15, 27, 51, .035); }
+/* chiffres clés : une bande, comme en tête d'un rapport de gérant */
+.kpis, .kpis:has(.hero) { display: flex; flex-wrap: wrap; gap: 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); margin-bottom: 32px; }
+.kpi { background: transparent; border: 0; border-radius: 0; padding: 16px 22px; flex: 1 1 150px; border-left: 1px solid var(--line); }
+.kpi:first-child { border-left: 0; padding-left: 0; }
+.kpi.hero { flex: 2 1 280px; }
+.kpi .l { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.kpi .v { font-family: var(--serif); font-weight: 500; font-size: 30px; }
+.kpi.hero .v { font-size: 54px; font-weight: 400; }
+/* menu en texte, filet doré sur la page active */
+nav.menu a { border-radius: 0; padding: 9px 12px; }
+nav.menu a.on { background: transparent; color: #E9D2A6; box-shadow: inset 2px 0 0 var(--gold); }
+nav.menu a:hover { background: transparent; color: #fff; }
+.mobile-nav a.on { background: transparent; box-shadow: inset 0 -2px 0 var(--gold); border-radius: 0; }
+/* statuts : un point de couleur et le texte, sans pastille */
+.pill { background: transparent !important; padding: 0; border-radius: 0; font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.pill:not(:has(.dot))::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.pill.ok { color: var(--pos); } .pill.bad { color: var(--neg); } .pill.warn { color: var(--warn); }
+.top .pill { background: transparent; border: 0; padding: 0; }
+.side .foot .pill { color: var(--gold); }
+/* boutons et onglets plus nets */
+.btn, .seg, .seg button, input, select, textarea, .sides, .side-btn, .note, .banner, .recap, .modal .box, .toast { border-radius: 3px; }
+.seg { background: transparent; border-bottom: 1px solid var(--line); padding: 0; gap: 18px; }
+.seg button { padding: 8px 0; border-radius: 0; }
+.seg button.on { background: transparent; box-shadow: inset 0 -2px 0 var(--ink); }
+.banner { background: transparent; border-left: 3px solid var(--gold); padding: 8px 14px; }
+.bar { border-radius: 0; height: 6px; } .bar > i { border-radius: 0; }
+.chart { height: 310px; }
+@media (max-width: 980px) { .kpi { border-left: 0; padding: 14px 12px 14px 0; flex: 1 1 45%; } .kpi.hero { flex-basis: 100%; } .card.hl { padding: 14px 16px; } .card.hl .tbl { margin: 0 -16px; padding: 0 16px; } }
