@@ -1,5 +1,5 @@
 // ARM Portfolio Web : interface
-import * as C from './calc.js?v=7';
+import * as C from './calc.js?v=8';
 import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=11';
 import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=8';
 
@@ -180,7 +180,6 @@ function viewDashboard(el) {
     ${kpi('Exposition / valeur', fmt(mand.exposureRatio, 2) + ' x', `plafond ${fmt(mand.cap, 1)} x`, capPct > 1 ? 'neg' : '')}
     ${kpi('VaR 99 % à 1 jour', eur(risk.total.var99), `${pct(risk.total.var99 / val.total)} de la valeur, dérivés inclus`)}
   </div>
-  ${optCountdown(val)}
   <div class="grid g21">
     <div class="card"><header><h2>Performance comparée</h2><p>Performance depuis le ${frDate(hist[0]?.d)}, début du suivi</p></header><div class="chart"><canvas id="perf"></canvas></div></div>
     <div class="card"><header><h2>Budget de risque</h2><span class="pill ${mand.level}" title="${esc(mand.status)}">${mand.level === 'ok' ? 'Mandat respecté' : esc(mand.status.split(' :')[0].toLowerCase().replace(/^./, c => c.toUpperCase()))}</span></header>
@@ -197,6 +196,7 @@ function viewDashboard(el) {
       <div class="bar"><i style="width:${Math.max(0, Math.min(100, (val.total - mand.floor) / (mand.hwm - mand.floor) * 100))}%"></i></div></div>
     </div>
   </div>
+  ${optCountdown(val)}
   <div class="card" style="margin-bottom:16px"><header><h2>Actions en portefeuille</h2><p>${groups.length} lignes, ${eur(val.equity)}</p></header>
     <div class="tbl"><table class="m-hold"><thead><tr><th>Titre</th><th class="n">Quantité</th><th class="n">Prix moyen</th><th class="n">Cours</th><th class="n">Jour</th><th class="n">Valeur</th><th class="n">P&amp;L latent</th><th class="n">Rendement</th><th class="n">Poids</th></tr></thead>
     <tbody>${groups.map(g => `<tr><td>${tkCell(g.ticker, g.name, g.side === 'short' ? ' <span class="pill bad">vendeur</span>' : '')}</td>
@@ -697,7 +697,7 @@ function viewOptions(el) {
   const allLong = os.every(o => o.side !== 'short');
   const nowPnl = pnlAt(S0, false), matPnl = pnlAt(S0, true);
   const be = []; let prev = null;
-  for (let k = -600; k <= 600; k++) { const x = S0 * (1 + k / 1000); const v = pnlAt(x, true); if (prev && Math.sign(v) !== Math.sign(prev.v) && prev.v !== 0) be.push((prev.x + x) / 2); prev = { x, v }; }
+  for (let k = -600; k <= 600; k++) { const x = S0 * (1 + k / 1000); const v = pnlAt(x, true); if (prev && Math.sign(v) !== Math.sign(prev.v) && prev.v !== 0) be.push(prev.x + (x - prev.x) * prev.v / (prev.v - v)); prev = { x, v }; }
   const up = pnlAt(S0 * 1.1, false), dn = pnlAt(S0 * 0.9, false);
   const theta = os.reduce((t, o) => t + o.posTheta, 0);
   const days = Math.round(Math.min(...os.map(o => o.T)) * 365);

@@ -196,7 +196,7 @@ export function riskModel(data, mkt, val, { sims = 10000, seed = 42 } = {}) {
     }
     return p;
   };
-  const tail = (pnls, a) => { const s = [...pnls].sort((x, y) => x - y); const k = Math.max(1, Math.floor(s.length * (1 - a)));
+  const tail = (pnls, a) => { const s = [...pnls].sort((x, y) => x - y); const k = Math.max(1, Math.ceil(s.length * (1 - a) - 1e-9)); // comme l'Excel : k = 1 % des scénarios arrondi au-dessus
     return { var: -s[k - 1], es: -mean(s.slice(0, k)) }; };
 
   const histP = []; for (let t = 0; t < T; t++) histP.push(pnlOf(R.map(r => r[t])));
