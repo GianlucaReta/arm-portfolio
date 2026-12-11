@@ -6,7 +6,7 @@
   --side: #0F1B33; --side-ink: #C3CAD8;
   --c1: #A9824A; --c2: #0F1B33; --c3: #8D93A1; --c4: #1D7348; --c5: #6A5AA6; --c6: #B0302A;
   --radius: 6px; --shadow: none;
-  --serif: "Bodoni Moda", "Didot", Georgia, serif; --font: "Avenir Next", "Avenir", "Nunito Sans", system-ui, sans-serif;
+  --serif: "Avenir Next", "Avenir", "Nunito Sans", system-ui, sans-serif; --font: "Avenir Next", "Avenir", "Nunito Sans", system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -274,3 +274,11 @@ nav.menu a:hover { background: transparent; color: #fff; }
 .bar { border-radius: 0; height: 6px; } .bar > i { border-radius: 0; }
 .chart { height: 310px; }
 @media (max-width: 980px) { .kpi { border-left: 0; padding: 14px 12px 14px 0; flex: 1 1 45%; } .kpi.hero { flex-basis: 100%; } .card.hl { padding: 14px 16px; } .card.hl .tbl { margin: 0 -16px; padding: 0 16px; } }
+
+/* tout en Avenir : titres et chiffres en demi-gras, plus lisibles de loin */
+h1 { font-weight: 600; letter-spacing: -.015em; }
+h2 { font-size: 19px; font-weight: 600; letter-spacing: -.005em; }
+.kpi .v { font-weight: 600; font-size: 28px; letter-spacing: -.01em; }
+.kpi.hero .v { font-weight: 600; font-size: 46px; letter-spacing: -.02em; }
+.bigprice, .recap .line { font-weight: 600; }
+.brand b { font-weight: 600; letter-spacing: -.01em; }
