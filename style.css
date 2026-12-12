@@ -421,4 +421,4 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visib
 @media (max-width: 980px) { .kpis, .kpis:has(.hero) { grid-template-columns: 1fr 1fr; } .kpis .kpi.hero { grid-column: 1 / -1; } .kpis .kpi { padding: 16px 8px; } .kpis .kpi .l { white-space: normal; } }
 .kpis .kpi.hero .v { font-size: clamp(24px, 2.3vw, 34px); }
 .kpis .kpi { justify-content: flex-start; } .kpis .kpi .l { white-space: normal; text-wrap: balance; min-height: 2.5em; display: flex; align-items: flex-end; justify-content: center; line-height: 1.25; }
-.kpis .kpi { justify-content: center; padding: 22px 14px; } .kpis .kpi .l { min-height: 0; display: block; } .kpis .kpi .v { margin-top: 12px; } @media (max-width: 1280px) { .kpis .kpi { justify-content: flex-start; } .kpis .kpi .l { min-height: 2.5em; display: flex; } }
+.kpis .kpi { justify-content: center; padding: 22px 14px; } .kpis .kpi .l { min-height: 0; display: block; } .kpis .kpi .v { margin-top: 12px; }
