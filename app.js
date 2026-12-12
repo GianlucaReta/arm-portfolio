@@ -678,7 +678,7 @@ function viewRisk(el) {
   const rows = [['VaR 95 % à 1 jour', 'var95'], ['VaR 99 % à 1 jour', 'var99'], ['VaR 99 % à 10 jours', 'var99_10'], ['Expected Shortfall 95 %', 'es95'], ['Expected Shortfall 99 %', 'es99']];
   const held = r.tickers.filter(t => r.contrib.find(c => c.ticker === t));
   const corrT = r.tickers.filter(t => t !== 'SX5E' || true);
-  const heat = c => { const a = Math.min(1, Math.abs(c)); return c >= 0 ? `background:rgba(0,47,167,${a * 0.6});${a > .6 ? 'color:#fff' : ''}` : `background:rgba(228,0,43,${a * 0.45});${a > .6 ? 'color:#fff' : ''}`; };
+  const heat = c => { const a = Math.min(1, Math.abs(c)); return c >= 0 ? `background:rgba(169,130,74,${a * 0.6});${a > .6 ? 'color:#fff' : ''}` : `background:rgba(176,48,42,${a * 0.5});${a > .6 ? 'color:#fff' : ''}`; };
   const stocksHeld = [...new Set(val.stocks.filter(s => s.ticker !== 'ERNX').map(s => s.ticker))];
   const mv = C.minVariance(mkt, stocksHeld);
   el.innerHTML = header('Risque et VaR', `${r.obs} rendements quotidiens, calendrier de l'EURO STOXX 50`) + `
