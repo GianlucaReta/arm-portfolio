@@ -12,15 +12,17 @@ export const store = {
   emit(what) { for (const fn of this.listeners) fn(what); },
 };
 
+// une première page avec le nombre total de lignes, puis toutes les autres pages en parallèle
 async function fetchAll(table, order) {
-  const out = []; const step = 1000;
-  for (let from = 0; ; from += step) {
-    let q = store.sb.from(table).select('*').range(from, from + step - 1);
-    if (order) q = q.order(order[0], { ascending: true }).order(order[1] || order[0], { ascending: true });
-    const { data, error } = await q;
-    if (error) { if (table === 'notes') return out; throw error; } // notes : facultative
-    out.push(...data);
-    if (data.length < step) break;
+  const step = 1000;
+  const page = (from, count) => { let q = store.sb.from(table).select('*', count ? { count: 'exact' } : undefined).range(from, from + step - 1);
+    if (order) q = q.order(order[0], { ascending: true }).order(order[1] || order[0], { ascending: true }); return q; };
+  const first = await page(0, true);
+  if (first.error) { if (table === 'notes') return []; throw first.error; } // notes : facultative
+  const out = [...first.data]; const total = first.count ?? first.data.length;
+  if (total > step) {
+    const rest = await Promise.all(Array.from({ length: Math.ceil(total / step) - 1 }, (_, k) => page((k + 1) * step)));
+    for (const r of rest) { if (r.error) throw r.error; out.push(...r.data); }
   }
   return out;
 }
@@ -32,8 +34,12 @@ export async function init() {
       const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
       store.sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { db: { schema: SCHEMA } });
       store.mode = 'live';
-      const entries = await Promise.all(TABLES.map(async t => [t, await fetchAll(t, ORDER[t])]));
-      store.data = Object.fromEntries(entries);
+      const load = async () => Object.fromEntries(await Promise.all(TABLES.map(async t => [t, await fetchAll(t, ORDER[t])])));
+      const cached = readCache();
+      if (cached) { // affichage immédiat avec la dernière copie, puis mise à jour en arrière-plan
+        store.data = cached; store.stale = true;
+        load().then(d => { store.data = d; store.stale = false; writeCache(d); store.emit('data'); }).catch(e => console.error('Rafraîchissement impossible', e));
+      } else { store.data = await load(); writeCache(store.data); }
       const { data: { session } } = await store.sb.auth.getSession();
       await setUser(session?.user || null);
       store.sb.auth.onAuthStateChange((_e, s) => { setTimeout(() => setUser(s?.user || null).then(() => store.emit('auth')), 0); });
@@ -53,6 +59,10 @@ export async function init() {
   store.generated = snap.generated;
   store.member = true; // en démo, tout le monde peut tester la saisie (rien n'est enregistré)
 }
+
+const CACHE = 'arm-cache-v1';
+function readCache() { try { const c = JSON.parse(localStorage.getItem(CACHE)); return c && Date.now() - c.t < 7 * 864e5 && TABLES.every(t => Array.isArray(c.d[t])) ? c.d : null; } catch (e) { return null; } }
+function writeCache(d) { try { localStorage.setItem(CACHE, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* stockage plein ou interdit : on s'en passe */ } }
 
 async function setUser(user) {
   store.user = user; store.member = false; store.memberName = null;

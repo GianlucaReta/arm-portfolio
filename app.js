@@ -1,7 +1,7 @@
 // ARM Portfolio Web : interface
 import * as C from './calc.js?v=8';
-import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=13';
-import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=8';
+import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=14';
+import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=9';
 
 // ---------- Outils d'affichage ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -180,6 +180,28 @@ function backtest(hist) {
   return { pts, n, x, expected: 0.01 * n, cdf, zone };
 }
 
+// ratios de gérant, calculés sur les photos quotidiennes (rendements jour à jour, sans flux externes)
+function managerRatios(hist, rf = 0.025) {
+  const h = hist.filter(x => x.total > 0); if (h.length < 10) return null;
+  const rp = [], rb = [];
+  for (let i = 1; i < h.length; i++) { rp.push(h[i].total / h[i - 1].total - 1); rb.push(h[i].sx5e && h[i - 1].sx5e ? h[i].sx5e / h[i - 1].sx5e - 1 : null); }
+  const n = rp.length, mean = a => a.reduce((t, x) => t + x, 0) / a.length;
+  const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((t, x) => t + (x - m) ** 2, 0) / (a.length - 1)); };
+  const rfd = rf / 252, ann = x => x * 252, annV = x => x * Math.sqrt(252);
+  const mp = mean(rp), vol = annV(sd(rp));
+  const down = Math.sqrt(rp.reduce((t, x) => t + Math.min(0, x - rfd) ** 2, 0) / n) * Math.sqrt(252);
+  let peak = h[0].total, mdd = 0; for (const x of h) { peak = Math.max(peak, x.total); mdd = Math.min(mdd, x.total / peak - 1); }
+  const cum = h[h.length - 1].total / h[0].total - 1, annRet = Math.pow(1 + cum, 252 / n) - 1;
+  const pairs = rp.map((x, i) => [x, rb[i]]).filter(p => p[1] != null);
+  const a = pairs.map(p => p[0]), b = pairs.map(p => p[1]), ma = mean(a), mb = mean(b);
+  const cov = pairs.reduce((t, [x, y]) => t + (x - ma) * (y - mb), 0) / (pairs.length - 1), vb = sd(b) ** 2;
+  const diff = pairs.map(([x, y]) => x - y), te = annV(sd(diff));
+  const cumB = h[h.length - 1].sx5e / h[0].sx5e - 1;
+  return { n, from: h[0].d, cum, cumB, annRet, vol, sharpe: (ann(mp) - rf) / vol, sortino: (ann(mp) - rf) / down, mdd, calmar: annRet / Math.abs(mdd),
+    beta: cov / vb, corr: cov / (Math.sqrt(vb) * sd(a)), te, ir: ann(mean(diff)) / te,
+    hit: rp.filter(x => x > 0).length / n, best: Math.max(...rp), worst: Math.min(...rp) };
+}
+
 function header(title, sub, tools = '') {
   const m = S.mkt;
   const age = m.lastUpdate ? (Date.now() - Date.parse(m.lastUpdate)) / 60000 : 1e9;
@@ -203,7 +225,7 @@ function lineChart(canvas, labels, sets, opts = {}) {
     type: opts.type || 'line', plugins: [...(opts.plugins || []), ...(ends ? [endLabels] : [])],
     data: { labels: labels.map(l => typeof l === 'string' ? tr(l) : l), datasets: sets.map((s, i) => ({ borderWidth: 1.6, pointRadius: 0, pointHoverRadius: 3, tension: 0.1, borderColor: s.color || css('--c' + (i + 1)), backgroundColor: s.fill || s.color || css('--c' + (i + 1)), ...s, label: tr(s.label) })) },
     options: {
-      responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { right: ends ? 118 : 0 } },
+      responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { right: ends ? Math.min(190, 18 + 6.4 * Math.max(...sets.map(s => String(tr(s.label || '')).length))) : 0 } },
       plugins: { legend: { display: sets.length > 1 && !ends, position: 'bottom', labels: { color: css('--ink-2'), boxWidth: 12, boxHeight: 2, font: { family: 'IBM Plex Sans, sans-serif', size: 12 } } },
         tooltip: { filter: opts.tfilter, callbacks: { label: opts.label || (c => `${c.dataset.label} : ${opts.fmt ? opts.fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y) : fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y, 2)}`) } } },
       scales: {
@@ -793,6 +815,13 @@ function viewHistory(el) {
   let peak = 0; const dd = h.map(x => { peak = Math.max(peak, x.total); return x.total / peak - 1; });
   const tx = [...data.transactions].sort((a, b) => (b.d || '').localeCompare(a.d || '') || (b.id - a.id));
   el.innerHTML = header('Historique', `${h.length} photos quotidiennes, ${tx.length} transactions`) + `
+  ${(() => { const q = managerRatios(data.history); if (!q) return ''; const L = (l, v, c = '', help = '') => `<div>${l}${help ? `<small class="help">${help}</small>` : ''}</div><div class="${c}">${v}</div>`;
+    return `<div class="card" style="margin-bottom:32px"><header><h2>Ratios de gérant</h2><p>${fmt(q.n)} séances depuis le ${frDate(q.from)}, taux sans risque 2,5 %</p></header>
+    <div class="grid g3" style="margin:0">
+      <div class="kv">${L('Performance', pct(q.cum, 2, true), tone(q.cum))}${L('EURO STOXX 50', pct(q.cumB, 2, true), tone(q.cumB))}${L('Performance annualisée', pct(q.annRet, 1, true), tone(q.annRet), 'sur une période courte, à lire avec prudence')}${L('Jours positifs', pct(q.hit, 0))}${L('Meilleur / pire jour', `${pct(q.best, 2, true)} / ${pct(q.worst, 2)}`)}</div>
+      <div class="kv">${L('Volatilité réalisée', pct(q.vol, 1), '', 'annualisée, écart type des rendements quotidiens')}${L('Perte maximale', pct(q.mdd, 1), 'neg', 'du plus haut au plus bas')}${L('Ratio de Sharpe', fmt(q.sharpe, 2), tone(q.sharpe), 'rendement au-delà du sans risque, par unité de volatilité')}${L('Ratio de Sortino', fmt(q.sortino, 2), tone(q.sortino), 'même idée, seules les baisses comptent')}${L('Ratio de Calmar', fmt(q.calmar, 2), tone(q.calmar), 'performance annualisée / perte maximale')}</div>
+      <div class="kv">${L('Bêta réalisé', fmt(q.beta, 2), '', 'sensibilité observée à l\'EURO STOXX 50')}${L('Corrélation', fmt(q.corr, 2))}${L('Tracking error', pct(q.te, 1), '', 'volatilité de l\'écart avec l\'indice')}${L('Ratio d\'information', fmt(q.ir, 2), tone(q.ir), 'surperformance annualisée / tracking error')}</div>
+    </div></div>`; })()}
   <div class="grid g2">
     <div class="card"><header><h2>Valeur du portefeuille</h2><p>en euros</p></header><div class="chart"><canvas id="hv"></canvas></div></div>
     <div class="card"><header><h2>Repli depuis le plus haut</h2><p>drawdown</p></header><div class="chart"><canvas id="hd"></canvas></div><p class="prose" style="margin-top:10px">Écart entre la valeur du jour et le plus haut atteint. C'est la mesure qui pilote le mandat : sous la ligne d'alerte, la moitié de la poche risquée passe en ERNX ; sous le plancher, tout le levier est coupé.</p></div>
