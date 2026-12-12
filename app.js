@@ -1,6 +1,6 @@
 // ARM Portfolio Web : interface
 import * as C from './calc.js?v=8';
-import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=14';
+import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=15';
 import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=9';
 
 // ---------- Outils d'affichage ----------
@@ -101,8 +101,13 @@ function prefsModal() {
     <div class="prefs"><div class="l">Langue</div><div class="choices">${opt('lang', 'fr', 'Français', LANG)}${opt('lang', 'en', 'English', LANG)}</div>
     <div class="l">Thème</div><div class="choices">${opt('theme', 'light', 'Clair', theme)}${opt('theme', 'dark', 'Sombre', theme)}${opt('theme', 'auto', 'Automatique', theme)}</div></div>
     <p class="muted" style="font-size:12px;margin:14px 0 0">Ces réglages sont propres à ce navigateur.</p>
+    <div class="qrbox"><div id="qr" aria-label="QR code du site"></div><div><b>Ouvrir sur un téléphone</b><p class="muted" style="margin:4px 0 0;font-size:12px">Scanne ce code avec l'appareil photo. Il ouvre le site dans la langue choisie ici.</p><p style="margin:6px 0 0;font-size:12px;word-break:break-all" data-notr>${esc(location.origin + location.pathname)}</p></div></div>
     <div class="actions"><button class="btn primary" id="px">Fermer</button></div></div>`;
   document.body.appendChild(m);
+  import('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm').then(({ default: qrcode }) => {
+    const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?lang=' + LANG); q.make();
+    const box = $('#qr', m); if (box) box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  }).catch(() => { const box = $('#qr', m); if (box) box.remove(); });
   $('#px', m).onclick = () => m.remove();
   m.addEventListener('click', e => { if (e.target === m) m.remove(); });
   $$('input[name=theme]', m).forEach(i => i.onchange = () => {
@@ -200,6 +205,14 @@ function managerRatios(hist, rf = 0.025) {
   return { n, from: h[0].d, cum, cumB, annRet, vol, sharpe: (ann(mp) - rf) / vol, sortino: (ann(mp) - rf) / down, mdd, calmar: annRet / Math.abs(mdd),
     beta: cov / vb, corr: cov / (Math.sqrt(vb) * sd(a)), te, ir: ann(mean(diff)) / te,
     hit: rp.filter(x => x > 0).length / n, best: Math.max(...rp), worst: Math.min(...rp) };
+}
+
+// contribution de chaque poche à la VaR 99 % paramétrique (somme = 100 %)
+function riskBySleeve() {
+  const { risk, mkt } = S; const SLV = { INDICE: 'Indice', RISQUEE: 'Poche risquée', SEMI: 'Semi-conducteurs', ENERGIE: 'Énergie', MONETAIRE: 'Monétaire', PARAPETROLIER: 'Parapétrolier' };
+  const g = new Map(); const tot = risk.total.var99 || 1;
+  for (const c of risk.contrib) { const k = SLV[mkt.inst.get(c.ticker)?.sleeve || (c.ticker === 'SX5E' ? 'INDICE' : '')] || 'Autre'; g.set(k, (g.get(k) || 0) + c.contrib / tot); }
+  return [...g.entries()].sort((a, b) => b[1] - a[1]);
 }
 
 function header(title, sub, tools = '') {
@@ -826,7 +839,10 @@ function viewHistory(el) {
     <div class="card"><header><h2>Valeur du portefeuille</h2><p>en euros</p></header><div class="chart"><canvas id="hv"></canvas></div></div>
     <div class="card"><header><h2>Repli depuis le plus haut</h2><p>drawdown</p></header><div class="chart"><canvas id="hd"></canvas></div><p class="prose" style="margin-top:10px">Écart entre la valeur du jour et le plus haut atteint. C'est la mesure qui pilote le mandat : sous la ligne d'alerte, la moitié de la poche risquée passe en ERNX ; sous le plancher, tout le levier est coupé.</p></div>
   </div>
-  <div class="card" style="margin-bottom:16px"><header><h2>D'où vient le résultat</h2><p>réalisé et latent depuis l'origine, par poche</p></header><div class="chart"><canvas id="att"></canvas></div><p class="prose" style="margin-top:10px">Chaque barre part de la fin de la précédente : la dernière donne le résultat total depuis le capital initial.</p></div>
+  <div class="grid g2">
+  <div class="card"><header><h2>D'où vient le résultat</h2><p>réalisé et latent depuis l'origine, par poche</p></header><div class="chart"><canvas id="att"></canvas></div><p class="prose" style="margin-top:10px">Chaque barre part de la fin de la précédente : la dernière donne le résultat total depuis le capital initial.</p></div>
+  <div class="card"><header><h2>D'où vient le risque</h2><p>part de la VaR 99 % paramétrique, par poche</p></header><div class="chart"><canvas id="rsk"></canvas></div><p class="prose" style="margin-top:10px">Contribution de chaque poche à la VaR totale (méthode d'Euler, options en équivalent delta) : les parts s'additionnent à 100 %. Une part négative réduit le risque du portefeuille.</p></div>
+  </div>
   <div class="card"><header><h2>Journal des transactions</h2><input id="tf" type="search" aria-label="Filtrer le journal" autocomplete="off" placeholder="Filtrer (titre, type, motif)…" style="max-width:260px" value="${esc(txFilter)}"></header>
     <div class="tbl" id="tt"></div></div>`;
   lineChart($('#hv'), h.map(x => frDate(x.d)), [{ label: 'Valeur', data: h.map(x => x.total), fill: 'origin', backgroundColor: css('--accent-soft') }], { fmt: v => eur(v), yfmt: v => fmt(v / 1000) + ' k' });
@@ -834,6 +850,8 @@ function viewHistory(el) {
     lineChart($('#att'), [...steps.map(s => s[0]), 'Total'], [{ label: 'Contribution', data: [...steps.map(s => s[1]), [0, a.total]], borderWidth: 0, borderRadius: 3,
       backgroundColor: [...steps.map(s => s[2] >= 0 ? css('--pos') : css('--neg')), css('--ink')] }],
       { type: 'bar', label: c => { const v = c.raw[1] - c.raw[0]; return `${c.label} : ${sgnEur(v)}`; }, yfmt: v => fmt(v / 1000) + ' k', x: { grid: { display: false }, ticks: { color: css('--ink-3'), autoSkip: false, maxRotation: 35, font: { size: 11 } } } }); }
+  { const rs = riskBySleeve(); lineChart($('#rsk'), rs.map(r => r[0]), [{ label: 'Part de la VaR', data: rs.map(r => r[1]), borderWidth: 0, borderRadius: 3, backgroundColor: rs.map(r => r[1] >= 0 ? css('--c1') : css('--pos')) }],
+      { type: 'bar', indexAxis: 'y', fmt: v => pct(v, 1), x: { grid: { color: css('--line') }, ticks: { color: css('--ink-3'), callback: v => pct(v, 0) } }, y: { grid: { display: false }, ticks: { color: css('--ink-2') } } }); }
   const st = S.val.set;
   lineChart($('#hd'), h.map(x => frDate(x.d)), [
     { label: 'Repli', data: dd, color: css('--neg'), fill: 'origin', backgroundColor: css('--neg-soft') },
