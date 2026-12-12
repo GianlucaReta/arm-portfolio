@@ -295,3 +295,54 @@ td.n { font-size: 12.5px; }
 
 .qrbox { display: flex; gap: 16px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 #qr { width: 132px; height: 132px; flex: none; background: #fff; } #qr svg { width: 100%; height: 100%; display: block; }
+
+/* ================= Anchor Swiss : blanc, une seule sans-serif, filets d'1 px, un accent bleu Klein ================= */
+:root, :root[data-theme="light"] {
+  --bg: #FFFFFF; --panel: #FFFFFF; --panel-2: #F7F7F8; --ink: #111111; --ink-2: #3A3A3A; --ink-3: #6E6E6E; --line: #E3E3E3;
+  --accent: #002FA7; --gold: #002FA7; --accent-soft: rgba(0, 47, 167, .10); --accent-ink: #FFFFFF;
+  --pos: #002FA7; --neg: #E4002B; --warn: #B25E00; --pos-soft: rgba(0, 47, 167, .08); --neg-soft: rgba(228, 0, 43, .08); --warn-soft: rgba(178, 94, 0, .10);
+  --side: #FFFFFF; --side-ink: #3A3A3A; --c1: #002FA7; --c2: #111111; --c3: #9A9A9A;
+  --serif: "Helvetica Neue", Helvetica, Arial, sans-serif; --font: "Helvetica Neue", Helvetica, Arial, sans-serif; --mono: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #FFFFFF; --panel-2: #F7F7F8; --line: #E3E3E3; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #000000; --panel: #000000; --panel-2: #141414; --ink: #F2F2F2; --ink-2: #C8C8C8; --ink-3: #8E8E8E; --line: #2A2A2A; --accent: #5C7CFF; --gold: #5C7CFF; --pos: #5C7CFF; --neg: #FF4D6A; --c1: #5C7CFF; --c2: #F2F2F2; --c3: #7A7A7A; --side: #000000; --side-ink: #C8C8C8; } }
+:root[data-theme="dark"] { --bg: #000000; --panel: #000000; --panel-2: #141414; --ink: #F2F2F2; --ink-2: #C8C8C8; --ink-3: #8E8E8E; --line: #2A2A2A; --accent: #5C7CFF; --gold: #5C7CFF; --pos: #5C7CFF; --neg: #FF4D6A; --c1: #5C7CFF; --c2: #F2F2F2; --c3: #7A7A7A; --side: #000000; --side-ink: #C8C8C8; }
+body { font-family: var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.005em; }
+h1, h2, h3, .kpi .v, .kpi.hero .v, td.n, .kv > div, .bigprice, .brand b { font-family: var(--font) !important; }
+*, .card.hl, .btn, input, select, textarea, .seg button, .modal .box, .toast, .recap, .note, .banner { border-radius: 0 !important; box-shadow: none; }
+/* colonne de gauche blanche, séparée par un filet */
+.side { background: var(--side); color: var(--ink); border-right: 1px solid var(--line); }
+.brand b { color: var(--ink); font-weight: 700; letter-spacing: -.02em; }
+nav.menu a { color: var(--ink-2); font-weight: 500; }
+nav.menu a:hover { color: var(--ink); background: transparent; }
+nav.menu a.on { color: var(--accent); background: transparent; box-shadow: inset 2px 0 0 var(--accent); font-weight: 700; }
+.side .foot, .side .foot .me b { color: var(--ink-2); }
+.side .foot .avatar { background: var(--panel-2); color: var(--ink); border-radius: 50% !important; }
+.side .btn { color: var(--ink); border-color: var(--line); }
+.side .btn:hover { background: var(--panel-2); }
+.side .foot .pill { color: var(--accent); }
+.mobile-nav { background: var(--bg); border-bottom: 1px solid var(--line); }
+.mobile-nav a { color: var(--ink-2); } .mobile-nav a.on { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.ticker { background: var(--bg); border-bottom: 1px solid var(--line); }
+.recap, .toast { background: var(--ink); color: var(--bg); border-left: 0; }
+.recap .sub { color: var(--line); } .recap .eyebrow { color: var(--bg); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: none; background: #001F70; }
+.seg button.on { box-shadow: inset 0 -2px 0 var(--accent); color: var(--accent); }
+.banner { border-left: 2px solid var(--accent); color: var(--ink-2); }
+.card { border-top: 1px solid var(--ink); }
+.card.hl { border-top: 2px solid var(--accent); }
+th { color: var(--ink-3); font-weight: 500; border-bottom: 1px solid var(--ink); }
+h1 { font-size: 46px; font-weight: 700; letter-spacing: -.03em; }
+h2 { font-size: 19px; font-weight: 700; letter-spacing: -.015em; }
+/* signature : les chiffres composés comme des éléments graphiques */
+.kpi .l { font-weight: 500; color: var(--ink-3); }
+.kpi .v { font-weight: 500; font-size: 32px; letter-spacing: -.03em; }
+.kpi.hero .v { font-weight: 500; font-size: 88px; line-height: .95; letter-spacing: -.055em; }
+.kpis, .kpis:has(.hero) { border-top: 2px solid var(--ink); }
+.choice input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); }
+.bar > i { background: var(--accent); }
+@media (max-width: 980px) { .kpi.hero .v { font-size: 60px; } h1 { font-size: 34px; } }
+.kpi.hero { flex: 2.6 1 440px; } .kpi.hero .v { white-space: nowrap; font-size: clamp(48px, 5.4vw, 86px); }
+.kpi .v { white-space: nowrap; font-size: clamp(22px, 2vw, 30px); }

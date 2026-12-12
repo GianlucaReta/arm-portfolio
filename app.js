@@ -148,7 +148,7 @@ const MILESTONES = [['2026-09-17', 'Défensif'], ['2026-10-06', 'Agressif'], ['2
 function milestones(hist) {
   const marks = MILESTONES.map(([d, l]) => [hist.findIndex(h => h.d >= d), tr(l)]).filter(([i]) => i >= 0);
   return { id: 'milestones', afterDatasetsDraw: c => {
-    const ctx = c.ctx, a = c.chartArea; ctx.save(); ctx.font = '600 11px "IBM Plex Sans", sans-serif'; ctx.textBaseline = 'top';
+    const ctx = c.ctx, a = c.chartArea; ctx.save(); ctx.font = '600 11px "Helvetica Neue", Helvetica, Arial, sans-serif'; ctx.textBaseline = 'top';
     for (const [i, l] of marks) {
       const x = c.scales.x.getPixelForValue(i);
       ctx.strokeStyle = css('--ink-3'); ctx.globalAlpha = .45; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke();
@@ -227,10 +227,10 @@ const kpi = (l, v, s = '', cls = '') => `<div class="kpi"><div class="l">${l}</d
 
 function lineChart(canvas, labels, sets, opts = {}) {
   const ink3 = css('--ink-3'), line = css('--line');
-  Chart.defaults.font.family = '"IBM Plex Sans", sans-serif';
+  Chart.defaults.font.family = '"Helvetica Neue", Helvetica, Arial, sans-serif';
   const ends = (opts.type || 'line') === 'line' && sets.length > 1 && !opts.indexAxis;
   // style presse : nom de chaque courbe écrit au bout de la courbe, à la place de la légende
-  const endLabels = { id: 'endLabels', afterDatasetsDraw: c => { const ctx = c.ctx; ctx.save(); ctx.font = '600 11px "IBM Plex Sans", sans-serif'; ctx.textBaseline = 'middle';
+  const endLabels = { id: 'endLabels', afterDatasetsDraw: c => { const ctx = c.ctx; ctx.save(); ctx.font = '600 11px "Helvetica Neue", Helvetica, Arial, sans-serif'; ctx.textBaseline = 'middle';
     const ys = []; c.data.datasets.forEach((d, i) => { const m = c.getDatasetMeta(i); if (m.hidden) return; const pts = m.data.filter((p, k) => d.data[k] != null); const p = pts[pts.length - 1]; if (!p) return;
       let y = p.y; while (ys.some(v => Math.abs(v - y) < 13)) y += 13; ys.push(y); ctx.fillStyle = d.borderColor; ctx.fillText(d.label, c.chartArea.right + 8, y); });
     ctx.restore(); } };
@@ -239,7 +239,7 @@ function lineChart(canvas, labels, sets, opts = {}) {
     data: { labels: labels.map(l => typeof l === 'string' ? tr(l) : l), datasets: sets.map((s, i) => ({ borderWidth: 1.6, pointRadius: 0, pointHoverRadius: 3, tension: 0.1, borderColor: s.color || css('--c' + (i + 1)), backgroundColor: s.fill || s.color || css('--c' + (i + 1)), ...s, label: tr(s.label) })) },
     options: {
       responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { right: ends ? Math.min(190, 18 + 6.4 * Math.max(...sets.map(s => String(tr(s.label || '')).length))) : 0 } },
-      plugins: { legend: { display: sets.length > 1 && !ends, position: 'bottom', labels: { color: css('--ink-2'), boxWidth: 12, boxHeight: 2, font: { family: 'IBM Plex Sans, sans-serif', size: 12 } } },
+      plugins: { legend: { display: sets.length > 1 && !ends, position: 'bottom', labels: { color: css('--ink-2'), boxWidth: 12, boxHeight: 2, font: { family: 'Helvetica Neue, Helvetica, Arial, sans-serif', size: 12 } } },
         tooltip: { filter: opts.tfilter, callbacks: { label: opts.label || (c => `${c.dataset.label} : ${opts.fmt ? opts.fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y) : fmt(opts.indexAxis === 'y' ? c.parsed.x : c.parsed.y, 2)}`) } } },
       scales: {
         x: { grid: { display: false }, ticks: { color: ink3, maxTicksLimit: 8, font: { size: 11 } }, border: { color: line }, ...(opts.x || {}) },
@@ -678,7 +678,7 @@ function viewRisk(el) {
   const rows = [['VaR 95 % à 1 jour', 'var95'], ['VaR 99 % à 1 jour', 'var99'], ['VaR 99 % à 10 jours', 'var99_10'], ['Expected Shortfall 95 %', 'es95'], ['Expected Shortfall 99 %', 'es99']];
   const held = r.tickers.filter(t => r.contrib.find(c => c.ticker === t));
   const corrT = r.tickers.filter(t => t !== 'SX5E' || true);
-  const heat = c => { const a = Math.min(1, Math.abs(c)); return c >= 0 ? `background:rgba(169,130,74,${a * 0.6});${a > .6 ? 'color:#fff' : ''}` : `background:rgba(176,48,42,${a * 0.5});${a > .6 ? 'color:#fff' : ''}`; };
+  const heat = c => { const a = Math.min(1, Math.abs(c)); return c >= 0 ? `background:rgba(0,47,167,${a * 0.6});${a > .6 ? 'color:#fff' : ''}` : `background:rgba(228,0,43,${a * 0.45});${a > .6 ? 'color:#fff' : ''}`; };
   const stocksHeld = [...new Set(val.stocks.filter(s => s.ticker !== 'ERNX').map(s => s.ticker))];
   const mv = C.minVariance(mkt, stocksHeld);
   el.innerHTML = header('Risque et VaR', `${r.obs} rendements quotidiens, calendrier de l'EURO STOXX 50`) + `
