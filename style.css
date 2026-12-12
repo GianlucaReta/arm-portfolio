@@ -408,3 +408,15 @@ nav.menu a { color: #C3CAD8; } nav.menu a.on, .mobile-nav a.on { background: #C9
 input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--gold); }
 .bar > i { background: var(--gold); }
 .kpi.hero .v { font-size: clamp(38px, 3.6vw, 56px); letter-spacing: -.04em; } @media (max-width: 980px) { .kpi.hero .v { font-size: 44px; } }
+/* bandeau : chiffres centrés, colonnes égales, titres seuls sur le tableau de bord */
+.kpis, .kpis:has(.hero) { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); padding: 0; }
+.kpis:has(.hero) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.kpis .kpi.hero { grid-column: auto; }
+.kpis .kpi, .kpis .kpi:first-child, .kpis .kpi.hero { flex: none; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 26px 14px; }
+.kpis .kpi .l { white-space: nowrap; font-size: 13px; }
+.kpis:has(.hero) .kpi .s { display: none; }
+.kpis .kpi .v, .kpis .kpi.hero .v { margin-top: 10px; line-height: 1; font-size: clamp(24px, 2.3vw, 34px); letter-spacing: -.025em; }
+.kpis .kpi.hero .v { font-size: clamp(28px, 2.8vw, 42px); }
+.kpis .kpi .s { margin-top: 8px; }
+@media (max-width: 980px) { .kpis, .kpis:has(.hero) { grid-template-columns: 1fr 1fr; } .kpis .kpi.hero { grid-column: 1 / -1; } .kpis .kpi { padding: 16px 8px; } .kpis .kpi .l { white-space: normal; } }
+.kpis .kpi.hero .v { font-size: clamp(24px, 2.3vw, 34px); }

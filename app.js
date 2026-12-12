@@ -227,6 +227,7 @@ const kpi = (l, v, s = '', cls = '') => `<div class="kpi"><div class="l">${l}</d
 
 function lineChart(canvas, labels, sets, opts = {}) {
   const ink3 = css('--ink-3'), line = css('--line');
+  { const t = canvas.closest('.card')?.querySelector('h2')?.textContent; canvas.setAttribute('role', 'img'); if (t) canvas.setAttribute('aria-label', t); }
   Chart.defaults.font.family = '"Helvetica Neue", Helvetica, Arial, sans-serif';
   const ends = (opts.type || 'line') === 'line' && sets.length > 1 && !opts.indexAxis;
   // style presse : nom de chaque courbe écrit au bout de la courbe, à la place de la légende
@@ -718,7 +719,10 @@ function viewRisk(el) {
   const bins = new Array(nb).fill(0); p.forEach(x => bins[Math.min(nb - 1, Math.floor((x - lo) / w))]++);
   const labels = bins.map((_, i) => lo + (i + .5) * w);
   lineChart($('#mc'), labels.map(x => fmt(x / 1000) + ' k'), [{ label: 'Tirages', data: bins, borderWidth: 0, borderRadius: 2,
-    backgroundColor: labels.map(x => x <= -r.mc.var99 ? css('--neg') : css('--c1')) }], { type: 'bar', fmt: v => fmt(v) + ' tirages', x: { ticks: { color: css('--ink-3'), maxTicksLimit: 8 } } });
+    backgroundColor: labels.map(x => x <= -r.mc.var99 ? css('--neg') : css('--c1')) }], { type: 'bar', fmt: v => fmt(v) + ' tirages', x: { ticks: { color: css('--ink-3'), maxTicksLimit: 8 } },
+      plugins: [{ id: 'varline', afterDatasetsDraw: c => { const xs = c.scales.x, i = (-r.mc.var99 - lo) / w - 0.5; const x = xs.getPixelForValue(Math.floor(i)) + (i - Math.floor(i)) * (xs.getPixelForValue(1) - xs.getPixelForValue(0));
+        const ctx = c.ctx, a = c.chartArea; ctx.save(); ctx.strokeStyle = css('--neg'); ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle = css('--neg'); ctx.font = '600 11px "Helvetica Neue", Helvetica, Arial, sans-serif'; ctx.textBaseline = 'top'; ctx.fillText(`${tr('VaR 99 %')} : −${fmt(r.mc.var99 / 1000)} k`, x + 6, a.top + 2); ctx.restore(); } }] });
   { const bt = backtest(S.data.history); if (bt.n) {
     const zl = { ok: 'Zone verte', warn: 'Zone orange', bad: 'Zone rouge' }[bt.zone];
     el.insertAdjacentHTML('beforeend', `<div class="card" style="margin-top:16px"><header><h2>Backtesting de la VaR 99 %</h2><span class="pill ${bt.zone}">${zl}</span></header>
@@ -845,7 +849,7 @@ function viewHistory(el) {
   </div>
   <div class="card"><header><h2>Journal des transactions</h2><input id="tf" type="search" aria-label="Filtrer le journal" autocomplete="off" placeholder="Filtrer (titre, type, motif)…" style="max-width:260px" value="${esc(txFilter)}"></header>
     <div class="tbl" id="tt"></div></div>`;
-  lineChart($('#hv'), h.map(x => frDate(x.d)), [{ label: 'Valeur', data: h.map(x => x.total), fill: 'origin', backgroundColor: css('--accent-soft') }], { fmt: v => eur(v), yfmt: v => fmt(v / 1000) + ' k' });
+  lineChart($('#hv'), h.map(x => frDate(x.d)), [{ label: 'Valeur', data: h.map(x => x.total) }], { fmt: v => eur(v), yfmt: v => fmt(v / 1000) + ' k' });
   { const a = attribution(); let run = 0; const steps = a.rows.map(([k, v]) => { const b = [run, run + v]; run += v; return [k, b, v]; });
     lineChart($('#att'), [...steps.map(s => s[0]), 'Total'], [{ label: 'Contribution', data: [...steps.map(s => s[1]), [0, a.total]], borderWidth: 0, borderRadius: 3,
       backgroundColor: [...steps.map(s => s[2] >= 0 ? css('--pos') : css('--neg')), css('--ink')] }],
