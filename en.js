@@ -312,7 +312,7 @@ export const EN = {
 "{0} % de la valeur, dérivés inclus": "{0} % of value, derivatives included",
 "{0} % à {1} % sur l'horizon du projet, volatilité annuelle visée de {2} % à {3} %. On passe d'un portefeuille de variance minimale ({4} %) à une exposition directionnelle avec levier. Tripler la volatilité ne triple pas le gain attendu, cela triple la dispersion des résultats possibles.": "{0} % to {1} % over the project horizon, target annual volatility of {2} % to {3} %. We move from a minimum variance portfolio ({4} %) to a leveraged directional exposure. Tripling volatility does not triple the expected gain, it triples the dispersion of possible outcomes.",
 "{0} ({1} %) aujourd'hui": "{0} ({1} %) today",
-"Performance depuis le {0}/{1}/{2} début du suivi": "Performance since {0}/{1}/{2} start of tracking",
+"Performance depuis le {0}/{1}/{2}": "Performance since {0}/{1}/{2}",
 "{0} jours": "{0} days",
 "{0} lignes, {1} €": "{0} lines, {1} €",
 "{0} photos quotidiennes, {1} transactions": "{0} daily snapshots, {1} transactions",

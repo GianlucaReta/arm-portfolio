@@ -1,6 +1,6 @@
 // ARM Portfolio Web : interface
 import * as C from './calc.js?v=8';
-import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=15';
+import { LANG, LOC, setLang, tr, translatePage, startObserver } from './i18n.js?v=16';
 import { store, init, signIn, signOut, openPosition, closePosition, logTrade, addInstrument, upsert, update } from './data.js?v=9';
 
 // ---------- Outils d'affichage ----------
@@ -267,7 +267,7 @@ function viewDashboard(el) {
     ${kpi('VaR 99 % à 1 jour', eur(risk.total.var99), `${pct(risk.total.var99 / val.total)} de la valeur, dérivés inclus`)}
   </div>
   <div class="grid g21">
-    <div class="card"><header><h2>Performance comparée</h2><p>Performance depuis le ${frDate(hist[0]?.d)}, début du suivi</p></header><div class="chart"><canvas id="perf"></canvas></div></div>
+    <div class="card"><header><h2>Performance comparée</h2><p>Performance depuis le ${frDate(hist[0]?.d)}</p></header><div class="chart"><canvas id="perf"></canvas></div></div>
     <div class="card hl"><header><h2>Budget de risque</h2><span class="pill ${mand.level}" title="${esc(mand.status)}">${mand.level === 'ok' ? 'Mandat respecté' : esc(mand.status.split(' :')[0].toLowerCase().replace(/^./, c => c.toUpperCase()))}</span></header>
       <div class="kv">
         <div>Plus haut historique</div><div>${eur(mand.hwm)}</div>
