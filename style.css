@@ -6,7 +6,7 @@
   --side: #0F1B33; --side-ink: #C3CAD8;
   --c1: #A9824A; --c2: #0F1B33; --c3: #8D93A1; --c4: #1D7348; --c5: #6A5AA6; --c6: #B0302A;
   --radius: 6px; --shadow: none;
-  --serif: "Avenir Next", "Avenir", "Nunito Sans", system-ui, sans-serif; --font: "Avenir Next", "Avenir", "Nunito Sans", system-ui, sans-serif;
+  --serif: "IBM Plex Serif", Georgia, serif; --font: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -282,3 +282,13 @@ h2 { font-size: 19px; font-weight: 600; letter-spacing: -.005em; }
 .kpi.hero .v { font-weight: 600; font-size: 46px; letter-spacing: -.02em; }
 .bigprice, .recap .line { font-weight: 600; }
 .brand b { font-weight: 600; letter-spacing: -.01em; }
+
+/* budget de risque : plus de boîte blanche, un filet épais comme seul repère */
+.card.hl { background: transparent; border: 0; border-top: 3px solid var(--ink); padding: 14px 0 6px; }
+.card.hl .tbl { margin: 0; padding: 0; }
+
+/* IBM Plex : titres en Serif, texte en Sans, chiffres en Mono comme sur un terminal de marché */
+.kpi .v, .kpi.hero .v, td.n, tfoot td.n, .kv > div:nth-child(even), .bigprice, .tk-item span { font-family: var(--mono); letter-spacing: -.02em; }
+.kpi .v { font-weight: 500; font-size: 26px; } .kpi.hero .v { font-weight: 500; font-size: 44px; letter-spacing: -.04em; }
+h1 { font-weight: 600; letter-spacing: -.01em; } h2 { font-weight: 600; font-size: 20px; }
+td.n { font-size: 12.5px; }
