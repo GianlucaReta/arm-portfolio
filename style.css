@@ -420,3 +420,4 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visib
 .kpis .kpi .s { margin-top: 8px; }
 @media (max-width: 980px) { .kpis, .kpis:has(.hero) { grid-template-columns: 1fr 1fr; } .kpis .kpi.hero { grid-column: 1 / -1; } .kpis .kpi { padding: 16px 8px; } .kpis .kpi .l { white-space: normal; } }
 .kpis .kpi.hero .v { font-size: clamp(24px, 2.3vw, 34px); }
+.kpis .kpi { justify-content: flex-start; } .kpis .kpi .l { white-space: normal; text-wrap: balance; min-height: 2.5em; display: flex; align-items: flex-end; justify-content: center; line-height: 1.25; }
