@@ -442,3 +442,13 @@ nav.menu a, .mobile-nav a { border-radius: 9px !important; }
 .dot { border-radius: 50% !important; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card { box-shadow: none; } }
 :root[data-theme="dark"] .card { box-shadow: none; }
+/* ===== Chiffres clés : cartes blanches du design initial, mise en page actuelle ===== */
+.kpis, .kpis:has(.hero) { background: transparent !important; box-shadow: none; overflow: visible; gap: 14px; border: 0; }
+.kpis .kpi, .kpis .kpi:first-child { background: var(--panel); border: 1px solid var(--line) !important; border-radius: 12px !important; box-shadow: 0 1px 2px rgba(15, 27, 51, .04), 0 6px 20px rgba(15, 27, 51, .05); }
+.kpis .kpi .l, .kpis .kpi .s { color: var(--ink-3); }
+.kpis .kpi .v { color: var(--ink); }
+.kpis .neg, .kpis .kpi .v.neg { color: var(--neg) !important; } .kpis .pos, .kpis .kpi .v.pos { color: var(--pos) !important; }
+.kpis .pill, .kpis .pill.ok, .kpis .pill.warn, .kpis .pill.bad { color: inherit; }
+.kpis .pill { background: var(--panel-2) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .kpis .kpi { box-shadow: none; } }
+:root[data-theme="dark"] .kpis .kpi { box-shadow: none; }
