@@ -422,3 +422,23 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visib
 .kpis .kpi.hero .v { font-size: clamp(24px, 2.3vw, 34px); }
 .kpis .kpi { justify-content: flex-start; } .kpis .kpi .l { white-space: normal; text-wrap: balance; min-height: 2.5em; display: flex; align-items: flex-end; justify-content: center; line-height: 1.25; }
 .kpis .kpi { justify-content: center; padding: 22px 14px; } .kpis .kpi .l { min-height: 0; display: block; } .kpis .kpi .v { margin-top: 12px; }
+/* ===== Mélange : formes du design initial, couleurs et typo actuelles ===== */
+.card, .kpi:not(.kpis .kpi) { border-radius: 12px !important; border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(15, 27, 51, .04), 0 6px 20px rgba(15, 27, 51, .05); }
+.card.hl { border-radius: 12px !important; }
+.kpis { border-radius: 12px !important; overflow: hidden; box-shadow: 0 6px 20px rgba(15, 27, 51, .10); }
+.btn, input, select, textarea, .note, .banner { border-radius: 9px !important; }
+.btn.big { border-radius: 11px !important; }
+.seg { border-radius: 10px !important; } .seg button { border-radius: 8px !important; }
+.modal .box { border-radius: 14px !important; } .toast, .recap { border-radius: 10px !important; }
+.bar, .bar > i { border-radius: 99px !important; }
+nav.menu a, .mobile-nav a { border-radius: 9px !important; }
+/* pastilles arrondies */
+.pill { background: var(--panel-2) !important; padding: 4px 11px; border-radius: 99px !important; font-size: 12px; }
+.pill:not(:has(.dot))::before { display: none; }
+.pill.ok { background: var(--pos-soft) !important; } .pill.bad { background: var(--neg-soft) !important; } .pill.warn { background: var(--warn-soft) !important; }
+.top .pill { background: var(--panel) !important; border: 1px solid var(--line); padding: 6px 12px; }
+.side .foot .pill { background: rgba(201, 164, 106, .14) !important; }
+.kpis .pill { background: rgba(255, 255, 255, .12) !important; }
+.dot { border-radius: 50% !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card { box-shadow: none; } }
+:root[data-theme="dark"] .card { box-shadow: none; }
