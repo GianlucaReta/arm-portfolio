@@ -1,7 +1,7 @@
 // ARM Portfolio Web : outils communs (formats, état calculé, petits composants)
-import * as C from './calc.js?v=30';
-import { LANG, LOC, tr } from './i18n.js?v=30';
-import { store } from './data.js?v=30';
+import * as C from './calc.js?v=31';
+import { LANG, LOC, tr } from './i18n.js?v=31';
+import { store } from './data.js?v=31';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -12,7 +12,8 @@ const nf = {};
 export const fmt = (x, d = 0, o = {}) => {
   if (x == null || !isFinite(x)) return '';
   const k = LANG + d + JSON.stringify(o); nf[k] ||= new Intl.NumberFormat(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d, ...o });
-  const s = nf[k].format(x).replace('-', '−'); return /^−[0.,\s]*$/.test(s) ? s.slice(1) : s; // pas de « −0 »
+  const s = nf[k].format(x).replace('-', '−').replace(/\u202f/g, '\u00a0'); // l'espace fine disparaît en gras avec Helvetica Neue
+  return /^−[0.,\s]*$/.test(s) ? s.slice(1) : s; // pas de « −0 »
 };
 export const eur = (x, d = 0) => (x == null || !isFinite(x)) ? '' : fmt(x, d) + '\u00A0€';
 export const keur = x => Math.abs(x) >= 1e6 ? fmt(x / 1e6, 2) + '\u00A0M€' : fmt(x / 1000) + '\u00A0k€';

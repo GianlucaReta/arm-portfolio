@@ -1,12 +1,12 @@
 // ARM Portfolio Web : structure de la page, navigation, réglages, connexion
-import { LANG, setLang, tr, translatePage, startObserver } from './i18n.js?v=30';
-import { store, init, setView, loadLive, signIn, signOut, upsert } from './data.js?v=30';
-import * as C from './calc.js?v=30';
-import { $, $$, S, compute, toast, esc, fmt, pct, tone, frDate, frDateTime } from './ui.js?v=30';
-import { clearCharts, mode } from './charts.js?v=30';
-import { viewDashboard, viewReplay, viewPositions, viewTitle, stopReplay } from './views1.js?v=30';
-import { viewRisk, viewStress, viewOptions, viewHistory, viewMandate } from './views2.js?v=30';
-import { viewOrder, viewAssumptions } from './views3.js?v=30';
+import { LANG, setLang, tr, translatePage, startObserver } from './i18n.js?v=31';
+import { store, init, setView, loadLive, signIn, signOut, upsert } from './data.js?v=31';
+import * as C from './calc.js?v=31';
+import { $, $$, S, compute, toast, esc, fmt, pct, tone, frDate, frDateTime, lastSession } from './ui.js?v=31';
+import { clearCharts, mode } from './charts.js?v=31';
+import { viewDashboard, viewReplay, viewPositions, viewTitle, stopReplay } from './views1.js?v=31';
+import { viewRisk, viewStress, viewOptions, viewHistory, viewMandate } from './views2.js?v=31';
+import { viewOrder, viewAssumptions } from './views3.js?v=31';
 
 // ---------- Navigation ----------
 const ROUTES = [
@@ -111,5 +111,5 @@ function loginModal() {
     if (typing || viewDirty || $('.modal') || (route() === 'rejouer' && what === 'quotes')) { renderNav(); return; } rerender();
   });
   // photo quotidienne, comme Workbook_Open dans l'Excel
-  if (store.mode === 'live' && store.member) { const day = new Date().getDay(); const row = C.snapshotRow(S.data, S.mkt, S.val, S.risk); const done = (S.data.history || []).some(h => h.d === row.d); if (day > 0 && day < 6 && !done) upsert('history', row).catch(e => console.warn('Photo du jour non enregistrée', e)); }
+  if (store.mode === 'live' && store.member) { const day = new Date().getDay(); const row = C.snapshotRow(S.data, S.mkt, S.val, S.risk); const done = (S.data.history || []).some(h => h.d === row.d); if (day > 0 && day < 6 && !done && lastSession(S.mkt) === row.d) upsert('history', row).catch(e => console.warn('Photo du jour non enregistrée', e)); }
 })();

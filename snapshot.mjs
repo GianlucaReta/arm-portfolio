@@ -25,6 +25,9 @@ const data = {
 };
 const mkt = C.buildMarket(data);
 const asOf = C.todayISO();
+// pas de photo tant que la séance du jour n'a pas de cours : week-end, jour férié, ou avant l'ouverture
+const last = mkt.series.get('SX5E')?.at(-1)?.d;
+if (last !== asOf) { console.log(`Pas de photo : dernière séance connue ${last}, aujourd'hui ${asOf}`); process.exit(0); }
 const val = C.valuePortfolio(data, mkt, { asOf });
 const risk = C.riskModel(data, mkt, val, { sims: 2000 });
 const row = { ...C.snapshotRow(data, mkt, val, risk), source: 'Tâche planifiée' };
