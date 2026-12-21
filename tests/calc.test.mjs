@@ -79,3 +79,32 @@ test('Mandat et couverture', () => {
   const al = C.alerts(data, mkt, val).find(a => a.ticker === 'AAA');
   near(al.stop, 45 * 0.7, 1e-9, 'stop à −30 % du prix moyen');
 });
+
+
+// ---------- portefeuille rendu (final.json) : le site doit retrouver l'Excel ----------
+import fs from 'node:fs';
+function finalData() {
+  const f = JSON.parse(fs.readFileSync(new URL('../final.json', import.meta.url))); const prices = [];
+  for (const tk in f.px) { const s = f.px[tk]; let k = 0; s.i.forEach((g, j) => { k = j ? k + g : g; prices.push({ ticker: tk, d: f.days[k], close: s.c[j], open: s.o[j], high: s.h[j], low: s.l[j] }); }); }
+  return { ...f, prices, quotes: [] };
+}
+test("Projet rendu : valeur, exposition, plancher et stress tests identiques à l'Excel", () => {
+  const d = finalData(), mkt = C.buildMarket(d), val = C.valuePortfolio(d, mkt, { asOf: d.asOf }), risk = C.riskModel(d, mkt, val, { sims: 2000 }), m = C.mandate(d, val);
+  near(val.total, d.excel.value, 0.05, 'valeur'); near(val.exposureRatio, d.excel.expo, 1e-4, 'exposition'); near(m.floor, d.excel.floor, 0.05, 'plancher');
+  const st = Object.fromEntries(C.stress(d, mkt, val, risk, m).map(s => [s.key, s.pnl]));
+  near(st.energy, d.excel.energy, 1, 'choc pétrolier'); near(st.semi, d.excel.semi, 1, 'choc semi-conducteurs'); near(st.stops, d.excel.stops, 1, 'stops');
+  near(risk.total.var99 / d.excel.varParam, 1, 0.03, 'VaR paramétrique'); near(st.crash / d.excel.crash, 1, 0.04, 'krach corrélé');
+  const realised = d.positions.reduce((t, p) => t + p.realised, 0); near(val.total - 1e6, realised + val.unrealised.stock, 1, 'identité comptable');
+});
+test("Rejouer : la reconstitution retrouve l'historique de septembre à novembre à 0,3 % près", () => {
+  const d = finalData(), mkt = C.buildMarket(d);
+  for (const h of d.history.filter(h => h.d < '2026-12-01')) near(C.portfolioAt(d, mkt, h.d).val.total / h.total, 1, 0.003, h.d);
+});
+test('Variation du jour : clôture précédente lue dans la série, pas dans la cotation', () => {
+  const mkt = C.buildMarket({ prices: [['2026-12-17', 63.05], ['2026-12-18', 63.69], ['2026-12-21', 64.16]].map(([d, close]) => ({ ticker: 'SXXP', d, close })), quotes: [{ ticker: 'SXXP', price: 64.16, prev_close: 63.05, updated_at: '' }], instruments: [] });
+  near(mkt.spot('SXXP') / mkt.prevClose('SXXP') - 1, 0.00738, 1e-4, 'STOXX 600');
+});
+test('Backtest et zones de Bâle', () => {
+  assert.equal(C.baselZone(250, 4).zone, 'ok'); assert.equal(C.baselZone(250, 5).zone, 'warn'); assert.equal(C.baselZone(250, 10).zone, 'bad');
+  const b = C.simBacktest(new Array(120).fill(0).map((_, i) => (i === 80 ? -1000 : i % 2 ? 100 : -100)), 500); assert.equal(b.n, 100); assert.equal(b.ewma, 1); assert.equal(b.stat, 1);
+});
