@@ -1,10 +1,10 @@
 // ARM Portfolio Web : passer un ordre, clôturer, textes modifiables, hypothèses et contrôle
-import * as C from './calc.js?v=32';
-import { LANG, tr } from './i18n.js?v=32';
-import { store, openPosition, closePosition, logTrade, addInstrument, upsert } from './data.js?v=32';
-import { $, $$, S, compute, toast, esc, fmt, eur, pct, sgnEur, tone, frDate, frDateTime, kv, card } from './ui.js?v=32';
-import { header, params, rerender, openModal, switchView } from './app.js?v=32';
-import { setPosTab } from './views1.js?v=32';
+import * as C from './calc.js?v=33';
+import { LANG, tr } from './i18n.js?v=33';
+import { store, openPosition, closePosition, logTrade, addInstrument, upsert } from './data.js?v=33';
+import { $, $$, S, compute, toast, esc, fmt, eur, pct, sgnEur, tone, frDate, frDateTime, kv, card } from './ui.js?v=33';
+import { header, params, rerender, openModal, switchView } from './app.js?v=33';
+import { setPosTab } from './views1.js?v=33';
 
 export function closeModal(id) {
   const { val, mkt } = S;

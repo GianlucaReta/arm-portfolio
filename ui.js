@@ -1,7 +1,7 @@
 // ARM Portfolio Web : outils communs (formats, état calculé, petits composants)
-import * as C from './calc.js?v=32';
-import { LANG, LOC, tr } from './i18n.js?v=32';
-import { store } from './data.js?v=32';
+import * as C from './calc.js?v=33';
+import { LANG, LOC, tr } from './i18n.js?v=33';
+import { store } from './data.js?v=33';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];

@@ -1,12 +1,12 @@
 // ARM Portfolio Web : risque, stress tests, options, historique, mandat
-import * as C from './calc.js?v=32';
-import { LANG, tr } from './i18n.js?v=32';
-import { store, update } from './data.js?v=32';
-import { $, $$, S, compute, toast, esc, fmt, eur, keur, pct, sgnEur, tone, stl, frDate, dayMonth, longDate, tkCell, kv, kpi, card, seg, bindSeg, replay, phases, marks, SLEEVES, sleeveOf } from './ui.js?v=32';
-import { lineChart, histogram, scatter, hbars, calendar, ladder, track } from './charts.js?v=32';
-import { header, rerender } from './app.js?v=32';
-import { slColor, mainChart } from './views1.js?v=32';
-import { noteCard, bindNote, SET_INFO } from './views3.js?v=32';
+import * as C from './calc.js?v=33';
+import { LANG, tr } from './i18n.js?v=33';
+import { store, update } from './data.js?v=33';
+import { $, $$, S, compute, toast, esc, fmt, eur, keur, pct, sgnEur, tone, stl, frDate, dayMonth, longDate, tkCell, kv, kpi, card, seg, bindSeg, replay, phases, marks, SLEEVES, sleeveOf } from './ui.js?v=33';
+import { lineChart, histogram, scatter, hbars, calendar, ladder, track } from './charts.js?v=33';
+import { header, rerender } from './app.js?v=33';
+import { slColor, mainChart } from './views1.js?v=33';
+import { noteCard, bindNote, SET_INFO } from './views3.js?v=33';
 
 const optName = o => `${o.opt_type === 'call' ? 'Call' : 'Put'} ${fmt(+o.strike, Number.isInteger(+o.strike) ? 0 : 2)}`;
 
@@ -37,7 +37,7 @@ export function viewRisk(el) {
     ${card('Variance minimale', 'lignes actuelles hors monétaire, poids entre 5 % et 20 %', mv ? `${hbars(mv.weights.map(w => ({ label: esc(w.ticker), v: w.w, color: slColor[sleeveOf(w.ticker)], tone: false })).sort((a, b) => b.v - a.v), { f: v => pct(v, 1) })}<p class="hint">Volatilité annuelle de ce panier : ${pct(mv.vol, 1)}, contre ${pct(r.stocksOnly.annualVol, 1)} pour les actions détenues.</p>` : '<div class="empty">Pas assez de lignes pour respecter les bornes.</div>')}
   </div>
   <div class="grid g21">
-    ${card('Risque par titre', 'actions, delta des options et notionnel des futures', `<div class="tbl"><table class="m-rk"><thead><tr><th>Titre</th><th class="n">Exposition</th><th class="n">Vol. annuelle</th><th class="n">Bêta</th><th class="n">Contribution</th><th>Part de la VaR</th></tr></thead>
+    ${card('Risque par titre', 'actions, delta des options et notionnel des futures', `<div class="tbl"><table class="m-rk"><thead><tr><th>Titre</th><th class="n">Exposition</th><th class="n">Vol. annuelle</th><th class="n">Bêta</th><th class="n">Contribution</th><th class="n">Part de la VaR</th></tr></thead>
       <tbody>${r.contrib.map(c => { const p = c.contrib / r.total.var99; const mx = r.contrib[0].contrib / r.total.var99; return `<tr><td><a class="tk" href="#/titre?tk=${encodeURIComponent(c.ticker)}">${esc(c.ticker)}</a></td><td class="n">${eur(c.exposure)}</td><td class="n">${pct(r.info[c.ticker]?.vol)}</td><td class="n">${fmt(r.info[c.ticker]?.beta, 2)}</td><td class="n">${eur(c.contrib)}</td><td><span class="wt"><i style="width:${Math.max(0, p / mx * 100).toFixed(0)}%"></i><span class="num">${pct(p, 1)}</span></span></td></tr>`; }).join('')}</tbody>
       <tfoot><tr><td>Total</td><td class="n">${eur(r.contrib.reduce((t, c) => t + c.exposure, 0))}</td><td></td><td></td><td class="n">${eur(r.total.var99)}</td><td></td></tr></tfoot></table></div>`)}
     <div class="col">${card("D'où vient le risque", 'part de la VaR 99 % paramétrique, par poche', `${hbars([...sl.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: SLEEVES[k] || k, v, color: slColor[k], tone: false })), { f: v => pct(v, 1) })}<p class="hint">Les parts s'additionnent à 100 %. Une part négative réduit le risque du portefeuille.</p>`)}

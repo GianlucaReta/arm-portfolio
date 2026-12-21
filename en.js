@@ -337,6 +337,8 @@ export const EN = {
 "Code interne": "Internal code",
 "Complète le formulaire.": "Complete the form.",
 "Confirmer la clôture": "Confirm close",
+"Connexion": "Log in",
+"réalisé et latent, par poche": "realised and unrealised, by sleeve",
 "Connexion du groupe": "Group login",
 "Contrat": "Contract",
 "Dernier": "Last",

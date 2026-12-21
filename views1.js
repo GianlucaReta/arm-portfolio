@@ -1,11 +1,11 @@
 // ARM Portfolio Web : tableau de bord, rejouer, positions, fiche titre
-import * as C from './calc.js?v=32';
-import { LANG, tr } from './i18n.js?v=32';
-import { store } from './data.js?v=32';
-import { $, $$, S, esc, fmt, eur, keur, pct, sgnEur, tone, stl, frDate, longDate, dayMonth, tkCell, kv, kpi, card, seg, bindSeg, replay, phases, phaseAt, PHASES, marks, SLEEVES, sleeveOf } from './ui.js?v=32';
-import { lineChart, treemap, spark, sparkBars, hbars, ladder, track } from './charts.js?v=32';
-import { header, params, rerender } from './app.js?v=32';
-import { closeModal } from './views3.js?v=32';
+import * as C from './calc.js?v=33';
+import { LANG, tr } from './i18n.js?v=33';
+import { store } from './data.js?v=33';
+import { $, $$, S, esc, fmt, eur, keur, pct, sgnEur, tone, stl, frDate, longDate, dayMonth, tkCell, kv, kpi, card, seg, bindSeg, replay, phases, phaseAt, PHASES, marks, SLEEVES, sleeveOf } from './ui.js?v=33';
+import { lineChart, treemap, spark, hbars, ladder, track } from './charts.js?v=33';
+import { header, params, rerender } from './app.js?v=33';
+import { closeModal } from './views3.js?v=33';
 
 const optName = o => `${o.opt_type === 'call' ? 'Call' : 'Put'} ${fmt(+o.strike, Number.isInteger(+o.strike) ? 0 : 2)}`;
 export const slColor = { ENERGIE: 'var(--s1)', RISQUEE: 'var(--s2)', SEMI: 'var(--s3)', PARAPETROLIER: 'var(--s4)', MONETAIRE: 'var(--s5)', CASH: 'var(--s6)', INDICE: 'var(--s7)', DEFENSIF: 'var(--s7)', AUTRE: 'var(--s7)', OPTIONS: 'var(--s7)' };
@@ -25,7 +25,7 @@ export function attribution() {
 }
 
 // ---------- Graphique principal : performance, valeur ou repli, sur tout le projet ou une phase ----------
-export function mainChart(host, metric, range, height = 330) {
+export function mainChart(host, metric, range, height = 360) {
   const H = S.hist; const P = phases(); const ph = P.find(p => p.k === range); const a = ph ? ph.a : 0, b = ph ? ph.b : H.length - 1; const h = H.slice(a, b + 1), dates = h.map(x => x.d);
   const base = { dates, height, title: 'Performance comparée' };
   if (metric === 'perf') return lineChart(host, { ...base, marks: marks(), zoomed: !!ph, measure: 'cum', fmt: v => pct(v, 2, true), yfmt: v => pct(v, 0, true), tagfmt: v => pct(v, 1, true), refs: [],
@@ -56,42 +56,44 @@ const CAP = { since: .25, day: .04, month: .2 };
 const D = { metric: 'perf', range: -1, by: 'since' };
 export function viewDashboard(el) {
   const { val, risk, mand, mkt, hist } = S; const groups = C.groupStocks(val); const capPct = mand.exposureRatio / mand.cap; const P = phases();
-  const rets = hist.slice(-21).map((h, i, a) => i ? h.total / a[i - 1].total - 1 : null).slice(1); const crash = C.stress(S.data, mkt, val, risk, mand)[0];
+  const crash = C.stress(S.data, mkt, val, risk, mand)[0];
   const comp = new Map(); for (const s of val.stocks) { const k = sleeveOf(s.ticker); comp.set(k, (comp.get(k) || 0) + s.mv); } if (Math.abs(val.optMV) > 1) comp.set('OPTIONS', val.optMV); comp.set('CASH', val.cash + val.futPnL);
   const NAMES = { ...SLEEVES, OPTIONS: 'Options', CASH: 'Trésorerie' }; const parts = [...comp.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-  const at = attribution(); let run = 0; const wf = at.rows.map(([k, v]) => { const r = { label: k, v, range: [run, run + v] }; run += v; return r; });
-  el.innerHTML = header('Tableau de bord') + `
+  const at = attribution();
+  el.innerHTML = header('Tableau de bord', '', '', 'sr') + `
   ${S.live ? '<div class="banner">Suivi personnel, prolongé après le rendu du projet. Il contient des essais et ne correspond plus au fichier Excel remis : pour celui-ci, choisir « Projet rendu ».</div>' : ''}
-  <div class="kpis five">
-    ${kpi('Valeur du portefeuille', eur(val.total), `<b class="${tone(val.ret)}">${pct(val.ret, 2, true)}</b> depuis l'origine`, '', spark(hist.map(h => h.total), { w: 200, h: 34, color: 'var(--c1)', base: true }))}
-    ${kpi('Résultat du jour', sgnEur(S.dayTotal), `<b class="${tone(S.dayRet)}">${pct(S.dayRet, 2, true)}</b> sur la séance`, tone(S.dayTotal), sparkBars(rets, { w: 200, h: 34 }))}
-    ${kpi('Trésorerie disponible', eur(val.freeCash), `${pct(val.freeCash / val.total, 1)} de la valeur`, val.freeCash < 0 ? 'neg' : '', `<div class="bar"><i style="width:${Math.max(0, Math.min(100, val.freeCash / val.total * 100))}%"></i></div>`)}
-    ${kpi('Exposition / valeur', fmt(mand.exposureRatio, 2) + ' x', `plafond ${fmt(mand.cap, 1)} x`, capPct > 1 ? 'neg' : '', `<div class="bar ${capPct > 1 ? 'bad' : capPct > .9 ? 'warn' : ''}"><i style="width:${Math.min(100, Math.max(0, capPct * 100))}%"></i></div>`)}
-    ${kpi('VaR 99 % à 1 jour', eur(risk.total.var99), `${pct(risk.total.var99 / val.total)} de la valeur`, '', `<div class="bar"><i style="width:${Math.min(100, risk.total.var99 / val.total * 1000)}%"></i></div>`)}
+  <div class="kpis eight">
+    ${kpi('Valeur du portefeuille', eur(val.total), `<b class="${tone(val.ret)}">${pct(val.ret, 2, true)}</b> depuis l'origine`)}
+    ${kpi('Résultat du jour', sgnEur(S.dayTotal), `<b class="${tone(S.dayRet)}">${pct(S.dayRet, 2, true)}</b> sur la séance`, tone(S.dayTotal))}
+    ${kpi('VaR 99 % à 1 jour', eur(risk.total.var99), `${pct(risk.total.var99 / val.total)} de la valeur`)}
+    ${kpi('Expected Shortfall 99 %', eur(risk.total.es99), `${pct(risk.total.es99 / val.total)} de la valeur`)}
+    ${kpi('Volatilité annuelle', pct(risk.total.annualVol), 'dérivés inclus')}
+    ${kpi('Bêta', fmt(risk.total.beta, 2), 'EURO STOXX 50')}
+    ${kpi('Exposition / valeur', fmt(mand.exposureRatio, 2) + ' x', `plafond ${fmt(mand.cap, 1)} x`, capPct > 1 ? 'neg' : '')}
+    ${kpi('Trésorerie disponible', eur(val.freeCash), `${pct(val.freeCash / val.total, 1)} de la valeur`, val.freeCash < 0 ? 'neg' : '')}
   </div>
-  <div class="grid g21">
-    ${card('Performance comparée', '', `<div class="row"><div id="rg-w">${seg('rg', [[-1, 'Tout'], ...P.map(p => [p.k, p.name])], D.range)}</div>${seg('mt', [['perf', 'Performance'], ['val', 'Valeur'], ['dd', 'Repli']], D.metric)}</div><div id="perf"></div><p class="hint mouse">Glisser sur la courbe pour mesurer une variation entre deux dates. Cliquer sur un nom pour masquer sa courbe.</p>`)}
+  <div class="grid dash"><div class="col">
+    ${card('Performance comparée', '', `<div id="perf"></div><p class="hint mouse">Glisser sur la courbe pour mesurer une variation entre deux dates. Cliquer sur un nom pour masquer sa courbe.</p>`, { tools: `<div class="two">${seg('rg', [[-1, 'Tout'], ...P.map(p => [p.k, p.name])], D.range)}${seg('mt', [['perf', 'Performance'], ['val', 'Valeur'], ['dd', 'Repli']], D.metric)}</div>` })}
+  ${card('Actions en portefeuille', `${groups.length} lignes, ${eur(val.equity)}`, `<div class="tbl"><table class="m-hold"><thead><tr><th>Titre</th><th class="n">3 mois</th><th class="n">Prix moyen</th><th class="n">Cours</th><th class="n">Jour</th><th class="n">Valeur</th><th class="n">P&amp;L latent</th><th class="n">Rendement</th><th class="n">Poids</th></tr></thead>
+    <tbody>${groups.map(g => { const sp = (mkt.series.get(g.ticker) || []).slice(-63).map(x => x.close); return `<tr><td>${tkCell(g.ticker, g.name, g.side === 'short' ? ' <span class="pill bad">vendeur</span>' : '')}</td>
+      <td class="n">${spark(sp, { w: 84, h: 18, color: 'var(--c3)', area: false })}</td><td class="n">${fmt(g.avg, 2)}</td><td class="n" data-q="${esc(g.ticker)}">${fmt(g.last, 2)}</td>
+      <td class="n ${tone(g.dayChg)}">${pct(g.dayChg, 2, true)}</td><td class="n">${eur(g.mv)}</td>
+      <td class="n ${tone(g.pnl)}">${sgnEur(g.pnl)}</td><td class="n ${tone(g.ret)}">${pct(g.ret, 1, true)}</td><td><span class="wt"><i style="width:${(g.weight / (groups[0].weight || 1) * 100).toFixed(0)}%"></i><span class="num">${pct(g.weight, 1)}</span></span></td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td>Total</td><td></td><td></td><td></td><td></td><td class="n">${eur(val.equity)}</td><td class="n ${tone(val.unrealised.stock)}">${sgnEur(val.unrealised.stock)}</td><td></td><td></td></tr></tfoot></table></div>`, { cls: 'mb' })}
+  </div><div class="col">
     ${card('Budget de risque', '', `${ladder(mand, val.total, keur)}${kv([
       ['Repli depuis le plus haut', pct(mand.drawdown, 1), tone(mand.drawdown)], ['Marge avant le plancher', eur(mand.distance), 'strong'],
       ['Exposition nette', eur(val.netExposure)], [`Exposition maximale, ${fmt(mand.cap, 1)} x la valeur`, eur(mand.cap * val.total)], ['Perte en krach corrélé', sgnEur(crash.pnl), 'neg', 'indice à −20 %, tout baisse ensemble'], ['Valeur après ce krach', eur(crash.after), crash.after <= mand.floor ? 'neg' : '']])}
       <p class="hint">Sous le seuil d'alerte, la moitié de la poche risquée passe en monétaire. Sous le plancher, tout le levier est fermé.</p>`, { tools: `<span class="pill ${mand.level}" title="${esc(mand.status)}">${mand.level === 'ok' ? 'Mandat respecté' : esc(stl(mand.status.split(' :')[0]))}</span>` })}
-  </div>
-  ${optCountdown(val)}
-  ${card('Carte du portefeuille', 'surface : valeur en euros, couleur : performance', '<div id="map"></div>', { tools: seg('by', [['since', "Depuis l'achat"], ['month', '1 mois'], ['day', 'Jour']], D.by), cls: 'mb' })}
-  ${card('Actions en portefeuille', `${groups.length} lignes, ${eur(val.equity)}`, `<div class="tbl"><table class="m-hold"><thead><tr><th>Titre</th><th class="n">3 mois</th><th class="n">Prix moyen</th><th class="n">Cours</th><th class="n">Jour</th><th class="n">Valeur</th><th class="n">P&amp;L latent</th><th class="n">Rendement</th><th>Poids</th></tr></thead>
-    <tbody>${groups.map(g => { const sp = (mkt.series.get(g.ticker) || []).slice(-63).map(x => x.close); return `<tr><td>${tkCell(g.ticker, g.name, g.side === 'short' ? ' <span class="pill bad">vendeur</span>' : '')}</td>
-      <td class="n">${spark(sp)}</td><td class="n">${fmt(g.avg, 2)}</td><td class="n" data-q="${esc(g.ticker)}">${fmt(g.last, 2)}</td>
-      <td class="n ${tone(g.dayChg)}">${pct(g.dayChg, 2, true)}</td><td class="n">${eur(g.mv)}</td>
-      <td class="n ${tone(g.pnl)}">${sgnEur(g.pnl)}</td><td class="n ${tone(g.ret)}">${pct(g.ret, 1, true)}</td><td><span class="wt"><i style="width:${(g.weight / (groups[0].weight || 1) * 100).toFixed(0)}%"></i><span class="num">${pct(g.weight, 1)}</span></span></td></tr>`; }).join('')}</tbody>
-    <tfoot><tr><td>Total</td><td></td><td></td><td></td><td></td><td class="n">${eur(val.equity)}</td><td class="n ${tone(val.unrealised.stock)}">${sgnEur(val.unrealised.stock)}</td><td></td><td></td></tr></tfoot></table></div>`, { cls: 'mb' })}
-  <div class="grid g2">
     ${card('Composition de la valeur', eur(val.total), `<div class="stack">${parts.map(([k, v]) => `<i style="flex:${v};background:${slColor[k]}" title="${esc(tr(NAMES[k]))} : ${eur(v)}"></i>`).join('')}</div>
       <div class="lgrid">${parts.map(([k, v]) => `<div><i style="background:${slColor[k]}"></i><span>${NAMES[k]}</span></div><div class="num">${eur(v)}</div><div class="num muted">${pct(v / val.total, 1)}</div>`).join('')}</div>`)}
-    ${card("D'où vient le résultat", "réalisé et latent depuis l'origine, par poche", hbars([...wf, { label: 'Total', v: at.total, range: [0, at.total], total: true, color: 'var(--ink)' }], { f: v => sgnEur(v), cls: 'wf' }))}
-  </div>`;
+    ${card("D'où vient le résultat", "réalisé et latent, par poche", hbars([...at.rows.map(([k, v]) => ({ label: k, v })), { label: 'Total', v: at.total, range: [0, 0], total: true }], { f: v => sgnEur(v) }))}
+  </div></div>
+  ${optCountdown(val)}
+  ${card('Carte du portefeuille', 'surface : valeur en euros, couleur : performance', '<div id="map"></div>', { tools: seg('by', [['since', "Depuis l'achat"], ['month', '1 mois'], ['day', 'Jour']], D.by), cls: 'mb' })}`;
   let ch = mainChart($('#perf'), D.metric, D.range); const redo = () => { ch.destroy(); ch = mainChart($('#perf'), D.metric, D.range); };
   bindSeg('rg', k => { D.range = +k; redo(); }); bindSeg('mt', k => { D.metric = k; redo(); });
-  const tm = treemap($('#map'), { items: mapItems(val, mkt, D.by), cap: CAP[D.by], height: 340 });
+  const tm = treemap($('#map'), { items: mapItems(val, mkt, D.by), cap: CAP[D.by], height: 300 });
   bindSeg('by', k => { D.by = k; tm.update({ items: mapItems(val, mkt, k), cap: CAP[k] }); });
 }
 
@@ -118,9 +120,9 @@ export function viewReplay(el) {
     <div class="st-top"><div><div class="st-date" id="r-date"></div><div class="st-val num" id="r-val"></div><div class="st-sub" id="r-sub"></div></div>
       <div class="st-cells"><div><span>EURO STOXX 50</span><b class="num" id="r-idx"></b></div><div><span>Exposition</span><b class="num" id="r-exp"></b></div><div><span>Repli</span><b class="num" id="r-dd"></b></div><div><span>Lignes</span><b class="num" id="r-n"></b></div></div></div>
     <div id="r-ch"></div>
-    <div class="st-ctl"><button class="btn gold" id="r-play" type="button">Lancer</button>
+    <div class="st-ctl"><button class="btn primary" id="r-play" type="button">Lancer</button>
       <div class="sl"><input type="range" id="r-sl" min="0" max="${N - 1}" value="${R.i}" aria-label="Séance"><div class="ticks">${tradeDays.map(i => `<i style="left:${i / (N - 1) * 100}%" title="${frDate(H[i].d)}"></i>`).join('')}</div></div>
-      <button class="btn line" id="r-prev" type="button">Ordre précédent</button><button class="btn line" id="r-next" type="button">Ordre suivant</button>${seg('r-sp', [[1, '1x'], [2, '2x'], [4, '4x']], R.speed)}</div>
+      <button class="btn" id="r-prev" type="button">Ordre précédent</button><button class="btn" id="r-next" type="button">Ordre suivant</button>${seg('r-sp', [[1, '1x'], [2, '2x'], [4, '4x']], R.speed)}</div>
   </section>
   <div class="grid g12 rp"><section class="card" id="r-side"></section>${card('Portefeuille ce jour-là', 'surface : valeur, couleur : performance depuis l\'achat', '<div id="r-map"></div>')}</div>
   ${card('Les quatre temps du projet', 'cliquer sur une ligne pour y aller', `<div class="tbl"><table class="click m-ph"><thead><tr><th>Phase</th><th>Période</th><th class="n">Séances</th><th class="n">Portefeuille</th><th class="n">EURO STOXX 50</th><th class="n">Écart</th></tr></thead><tbody>

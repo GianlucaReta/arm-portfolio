@@ -1,12 +1,12 @@
 // ARM Portfolio Web : structure de la page, navigation, réglages, connexion
-import { LANG, setLang, tr, translatePage, startObserver } from './i18n.js?v=32';
-import { store, init, setView, loadLive, signIn, signOut, upsert } from './data.js?v=32';
-import * as C from './calc.js?v=32';
-import { $, $$, S, compute, toast, esc, fmt, pct, tone, frDate, frDateTime, lastSession } from './ui.js?v=32';
-import { clearCharts, mode } from './charts.js?v=32';
-import { viewDashboard, viewReplay, viewPositions, viewTitle, stopReplay } from './views1.js?v=32';
-import { viewRisk, viewStress, viewOptions, viewHistory, viewMandate } from './views2.js?v=32';
-import { viewOrder, viewAssumptions } from './views3.js?v=32';
+import { LANG, setLang, tr, translatePage, startObserver } from './i18n.js?v=33';
+import { store, init, setView, loadLive, signIn, signOut, upsert } from './data.js?v=33';
+import * as C from './calc.js?v=33';
+import { $, $$, S, compute, toast, esc, fmt, pct, tone, frDate, frDateTime, lastSession } from './ui.js?v=33';
+import { clearCharts, mode } from './charts.js?v=33';
+import { viewDashboard, viewReplay, viewPositions, viewTitle, stopReplay } from './views1.js?v=33';
+import { viewRisk, viewStress, viewOptions, viewHistory, viewMandate } from './views2.js?v=33';
+import { viewOrder, viewAssumptions } from './views3.js?v=33';
 
 // ---------- Navigation ----------
 const ROUTES = [
@@ -31,22 +31,21 @@ function renderTicker() {
 function quoteTime() { const all = S.data.quotes || []; const day = all.filter(q => !/-(EUR|USD)$/i.test(S.mkt.inst.get(q.ticker)?.yahoo || '')); return (day.length ? day : all).reduce((m, q) => q.updated_at > m ? q.updated_at : m, ''); }
 function renderNav() {
   const r = route() === 'titre' ? 'positions' : route(); const link = ([k, l]) => `<a href="#/${k}" class="${k === r ? 'on' : ''}" ${k === r ? 'aria-current="page"' : ''}>${l}</a>`; const nav = ROUTES.filter(x => !x[3]).map(link).join('');
-  $('#menu').innerHTML = nav; $('#mnav').innerHTML = nav; { const on = $('#mnav .on'), box = $('#mnav'); if (on) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; }
+  $('#menu').innerHTML = nav; { const on = $('#menu .on'), box = $('#menu'); if (on) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; }
   renderTicker(); const u = store.user; const name = store.memberName || (u ? u.email.split('@')[0] : '');
   const qt = S.live ? quoteTime() : ''; const fresh = qt && Date.now() - Date.parse(qt) < 45 * 6e4;
-  $('#bar').innerHTML = `<button class="find" id="find" type="button"><span>Rechercher un titre ou une page</span><kbd data-notr>/</kbd></button>
+  $('#bar').innerHTML = `<button class="find" id="find" type="button" aria-label="Rechercher un titre ou une page"><span>Rechercher</span><kbd data-notr>/</kbd></button>
     <div class="vsw" role="group" aria-label="Portefeuille affiché"><button type="button" data-v="final" class="${S.live ? '' : 'on'}" aria-pressed="${!S.live}">Projet rendu</button><button type="button" data-v="live" class="${S.live ? 'on' : ''}" aria-pressed="${!!S.live}">En direct</button></div>
-    <span class="pill st ${fresh ? 'ok live' : ''}">${S.live ? `<span class="dot"></span>${store.mode === 'demo' ? 'Mode démo' : `Cours du ${frDateTime(qt)}`}` : `Arrêté au ${frDate(S.asOf)}`}</span><button class="btn sm mset" id="prefs2" type="button">Réglages</button>`;
-  $('#foot').innerHTML = `${store.mode === 'demo' && S.live ? '<span class="pill warn">Mode démo</span>' : u && S.live ? `<div class="me"><span class="avatar" data-notr>${esc(name.slice(0, 1).toUpperCase())}</span><span><b data-notr>${esc(name)}</b><span>${store.isMember ? 'Membre du groupe' : 'Lecture seule'}</span></span></div>` : ''}
-    ${S.live && store.mode === 'demo' ? '' : u && S.live ? '<button class="btn sm" id="logout" type="button">Se déconnecter</button>' : '<button class="btn sm" id="login" type="button">Connexion du groupe</button>'}<button class="btn sm" id="prefs" type="button">Réglages</button>`;
+    <span class="stamp ${fresh ? 'live' : ''}">${S.live ? `<span class="dot"></span>${store.mode === 'demo' ? 'Mode démo' : `Cours du ${frDateTime(qt)}`}` : `Arrêté au ${frDate(S.asOf)}`}</span>`;
+  $('#foot').innerHTML = `${S.live && store.mode === 'demo' ? '<span>Mode démo</span>' : u && S.live ? `<span class="me" title="${store.isMember ? 'Membre du groupe' : 'Lecture seule'}"><b data-notr>${esc(name)}</b></span><button class="lk" id="logout" type="button">Se déconnecter</button>` : '<button class="lk" id="login" type="button">Connexion</button>'}<button class="lk" id="prefs" type="button">Réglages</button>`;
   $('#login')?.addEventListener('click', loginModal); $('#logout')?.addEventListener('click', async () => { await signOut(); toast('Déconnecté'); });
-  $('#prefs').onclick = $('#prefs2').onclick = prefsModal; $('#find').onclick = finder; $$('.vsw button').forEach(b => b.onclick = () => switchView(b.dataset.v));
+  $('#prefs').onclick = prefsModal; $('#find').onclick = finder; $$('.vsw button').forEach(b => b.onclick = () => switchView(b.dataset.v));
 }
 export async function switchView(v) {
   if (v === store.view) return; const box = $('.vsw'); box?.classList.add('wait');
   try { await setView(v); compute(); render(); if (v === 'live' && store.mode === 'demo') toast('Base injoignable : démonstration, rien n\'est enregistré'); } catch (e) { box?.classList.remove('wait'); toast('Erreur : ' + e.message); }
 }
-export const header = (title, sub = '', tools = '') => `<div class="top"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${tools ? `<div class="tools">${tools}</div>` : ''}</div>`;
+export const header = (title, sub = '', tools = '', cls = '') => `<div class="top ${cls}"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${tools ? `<div class="tools">${tools}</div>` : ''}</div>`;
 
 let viewDirty = false, lastRoute = null;
 export const rerender = () => { mode.still = true; render(true); mode.still = false; };

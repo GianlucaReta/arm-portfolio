@@ -1,6 +1,6 @@
 // ARM Portfolio Web : graphiques (SVG, sans dépendance). Les couleurs viennent des variables CSS, donc le thème suit tout seul.
-import { fmt, pct, esc, dayMonth, frDate, monthName, tone } from './ui.js?v=32';
-import { tr } from './i18n.js?v=32';
+import { fmt, pct, esc, dayMonth, frDate, monthName, tone } from './ui.js?v=33';
+import { tr } from './i18n.js?v=33';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const T = s => esc(tr(s));
@@ -65,6 +65,8 @@ export function lineChart(host, cfg) {
     p.push(`<defs><clipPath id="${id}r"><rect class="${first && !cfg.still && !mode.still ? 'reveal' : ''}" x="0" y="0" width="${x1 + 3}" height="${H}"/></clipPath>`);
     if (vs.some(s => s.sign)) p.push(`<clipPath id="${id}u"><rect x="0" y="0" width="${W}" height="${clamp(Y(0), 0, H)}"/></clipPath><clipPath id="${id}d"><rect x="0" y="${clamp(Y(0), 0, H)}" width="${W}" height="${H}"/></clipPath>`);
     p.push(`<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${vs[0]?.color}" stop-opacity=".22"/><stop offset="1" stop-color="${vs[0]?.color}" stop-opacity="0"/></linearGradient></defs>`);
+    // une phase sur deux sur fond teinté
+    if (cfg.marks) { const st = cfg.marks.map(m => cfg.dates.findIndex((d, i) => d >= m.d && !(i === 0 && d > m.d))); st.forEach((a, k) => { if (k % 2 === 0 || a < 0) return; const b = st[k + 1] > 0 ? st[k + 1] : N - 1; p.push(`<rect class="band" x="${X(a)}" y="${top - 20}" width="${Math.max(0, X(b) - X(a))}" height="${y0 - top + 20}"/>`); }); }
     for (const t of ticks) p.push(`<line class="gr${t === 0 && lo < 0 ? ' z' : ''}" x1="${x0}" x2="${x1}" y1="${Y(t)}" y2="${Y(t)}"/>`);
     const xt = cfg.dates ? dateTicks(cfg.dates, x1 - x0) : (cfg.xticks || []);
     for (const [i, l] of xt) { const x = X(i); p.push(`<text class="ax" x="${clamp(x, 16, x1 - 16)}" y="${H - 7}" text-anchor="middle">${esc(l)}</text>`); }
@@ -72,7 +74,7 @@ export function lineChart(host, cfg) {
     if (cfg.vline) { const x = X(cfg.vline.i); p.push(`<line class="mk strong" x1="${x}" x2="${x}" y1="${top}" y2="${y0}"/><text class="mkt" x="${x + 5}" y="${top + 10}">${T(cfg.vline.label)}</text>`); }
     p.push(`<g clip-path="url(#${id}r)">`);
     for (const s of vs) {
-      if (s.type === 'bar') { const w = Math.max(1, stp * .72); s.values.forEach((v, i) => { if (v == null) return; const a = Y(Math.max(0, v)), b = Y(Math.min(0, v)); p.push(`<rect x="${X(i) - w / 2}" y="${a}" width="${w}" height="${Math.max(1, b - a)}" rx="${Math.min(2, w / 4)}" fill="${s.colors ? s.colors[i] : s.color}"/>`); }); continue; }
+      if (s.type === 'bar') { const w = Math.max(1, stp * .72); s.values.forEach((v, i) => { if (v == null) return; const a = Y(Math.max(0, v)), b = Y(Math.min(0, v)); p.push(`<rect x="${X(i) - w / 2}" y="${a}" width="${w}" height="${Math.max(1, b - a)}" fill="${s.colors ? s.colors[i] : s.color}"/>`); }); continue; }
       if (s.type === 'candle') { const w = Math.max(1.5, stp * .66); s.ohlc.forEach((o, i) => { if (o.open == null) return; const up = o.close >= o.open, c = up ? 'var(--pos)' : 'var(--neg)'; const a = Y(Math.max(o.open, o.close)), b = Y(Math.min(o.open, o.close)); p.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(o.high)}" y2="${Y(o.low)}" stroke="${c}"/><rect x="${X(i) - w / 2}" y="${a}" width="${w}" height="${Math.max(1, b - a)}" fill="${c}"/>`); }); continue; }
       let d = '', pen = false, li = 0, fi = -1, py = 0;
       s.values.forEach((v, i) => { if (v == null) { pen = false; return; } const x = X(i).toFixed(1), y = Y(v).toFixed(1); d += pen ? (s.step ? `H${x}V${y}` : `L${x} ${y}`) : `M${x} ${y}`; pen = true; if (fi < 0) fi = i; li = i; py = y; });
@@ -88,7 +90,7 @@ export function lineChart(host, cfg) {
       p.push(`<path class="ev ${e.side}" d="M${x} ${y}l5.5 ${9 * k}h-11z"><title>${esc(e.text)}</title></path>`); }
     for (const t of ticks) if (!tags.some(g => Math.abs(Y(g.v) - Y(t)) < 13)) p.push(`<text class="ax" x="${x1 + 8}" y="${Y(t) + 4}">${esc(yf(t))}</text>`);
     tags.sort((a, b) => b.v - a.v); let last = -99; const tagY = tags.map(t => { let y = Math.max(Y(t.v), last + 18); last = y; return y; }); const over = last - (y0 - 2); if (over > 0) for (let k = tagY.length - 1, lim = y0 - 2; k >= 0; k--) { tagY[k] = Math.min(tagY[k], lim); lim = tagY[k] - 18; }
-    tags.forEach((t, k) => p.push(`<rect x="${x1 + 3}" y="${tagY[k] - 8.5}" width="${rm - 4}" height="17" rx="3" fill="${t.color}"/><text class="tag" x="${x1 + 8}" y="${tagY[k] + 4}" style="fill:${t.ink}">${esc(t.txt)}</text>`));
+    tags.forEach((t, k) => p.push(`<rect x="${x1 + 3}" y="${tagY[k] - 8.5}" width="${rm - 4}" height="17" fill="${t.color}"/><text class="tag" x="${x1 + 8}" y="${tagY[k] + 4}" style="fill:${t.ink}">${esc(t.txt)}</text>`));
     p.push(`<g class="ov"></g>`);
     cv.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" data-notr aria-hidden="true">${p.join('')}</svg>`;
     cv.setAttribute('aria-label', aria()); first = false; legend(); over_();
@@ -99,11 +101,11 @@ export function lineChart(host, cfg) {
     if (sel && sel.a !== sel.b) { const a = Math.min(sel.a, sel.b), b = Math.max(sel.a, sel.b); q.push(`<rect class="slc" x="${X(a)}" y="${top}" width="${X(b) - X(a)}" height="${y0 - top}"/>`);
       const lines = visible().filter(s => !s.quiet && s.type !== 'bar' && s.values[a] != null && s.values[b] != null).map(s => { const u = s.values[a], v = s.values[b]; const r = cfg.measure === 'cum' ? (1 + v) / (1 + u) - 1 : v / u - 1; return [tr(s.label), pct(r, 2, true), r, s.color]; }); const span = `${lab(a)} → ${lab(b)}`;
       const w = Math.max(span.length + 2, ...lines.map(l => l[0].length + l[1].length)) * 6.6 + 40, h = lines.length * 17 + 32; const bx = clamp((X(a) + X(b)) / 2 - w / 2, 2, x1 - w), by = top + 8;
-      q.push(`<g class="mbox"><rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="6"/><text class="sp" x="${bx + 10}" y="${by + 19}">${esc(span)}</text>${lines.map((l, k) => `<circle cx="${bx + 13}" cy="${by + 35 + k * 17}" r="3.5" fill="${l[3]}"/><text x="${bx + 23}" y="${by + 39 + k * 17}">${esc(l[0])}</text><text class="${tone(l[2])}" x="${bx + w - 10}" y="${by + 39 + k * 17}" text-anchor="end">${esc(l[1])}</text>`).join('')}</g>`); }
+      q.push(`<g class="mbox"><rect x="${bx}" y="${by}" width="${w}" height="${h}"/><text class="sp" x="${bx + 10}" y="${by + 19}">${esc(span)}</text>${lines.map((l, k) => `<circle cx="${bx + 13}" cy="${by + 35 + k * 17}" r="3.5" fill="${l[3]}"/><text x="${bx + 23}" y="${by + 39 + k * 17}">${esc(l[0])}</text><text class="${tone(l[2])}" x="${bx + w - 10}" y="${by + 39 + k * 17}" text-anchor="end">${esc(l[1])}</text>`).join('')}</g>`); }
     if (hover != null && hover < geo.N) { const x = X(hover); q.push(bars ? `<rect class="hvb" x="${x - stp / 2}" y="${top}" width="${stp}" height="${y0 - top}"/>` : `<line class="cr" x1="${x}" x2="${x}" y1="${top}" y2="${y0}"/>`);
       for (const s of visible()) if (s.type !== 'bar' && s.type !== 'candle' && s.values[hover] != null) q.push(`<circle class="pt" cx="${x}" cy="${Y(s.values[hover])}" r="4" fill="${s.color}"/>`);
-      const l = lab(hover), w = l.length * 6.2 + 12, tx = clamp(x - w / 2, 0, geo.W - w); q.push(`<rect class="dt" x="${tx}" y="${y0 + 3}" width="${w}" height="18" rx="3"/><text class="dtt" x="${tx + w / 2}" y="${y0 + 16}" text-anchor="middle">${esc(l)}</text>`);
-      const ev = (cfg.events || []).filter(e => e.i === hover).slice(0, 4); if (ev.length) { const tw = Math.max(...ev.map(e => e.text.length)) * 6.5 + 20, th = ev.length * 16 + 10, ex = clamp(x - tw / 2, 0, x1 - tw), ey = y0 - th - 8; q.push(`<g class="mbox"><rect x="${ex}" y="${ey}" width="${tw}" height="${th}" rx="6"/>${ev.map((e, k) => `<text class="${e.side === 'buy' ? 'pos' : 'neg'}" x="${ex + 10}" y="${ey + 17 + k * 16}">${esc(e.text)}</text>`).join('')}</g>`); } }
+      const l = lab(hover), w = l.length * 6.2 + 12, tx = clamp(x - w / 2, 0, geo.W - w); q.push(`<rect class="dt" x="${tx}" y="${y0 + 3}" width="${w}" height="18"/><text class="dtt" x="${tx + w / 2}" y="${y0 + 16}" text-anchor="middle">${esc(l)}</text>`);
+      const ev = (cfg.events || []).filter(e => e.i === hover).slice(0, 4); if (ev.length) { const tw = Math.max(...ev.map(e => e.text.length)) * 6.5 + 20, th = ev.length * 16 + 10, ex = clamp(x - tw / 2, 0, x1 - tw), ey = y0 - th - 8; q.push(`<g class="mbox"><rect x="${ex}" y="${ey}" width="${tw}" height="${th}"/>${ev.map((e, k) => `<text class="${e.side === 'buy' ? 'pos' : 'neg'}" x="${ex + 10}" y="${ey + 17 + k * 16}">${esc(e.text)}</text>`).join('')}</g>`); } }
     g.innerHTML = q.join('');
   }
   const at = e => { const r = cv.getBoundingClientRect(); const x = e.clientX - r.left; return clamp(Math.round(geo.bars ? (x - geo.x0) / geo.stp - .5 : (x - geo.x0) / geo.stp), 0, geo.N - 1); };
@@ -134,7 +136,7 @@ export function histogram(host, cfg) {
     let d = ''; for (let k = 0; k <= 80; k++) { const x = lo + (hi - lo) * k / 80; d += (k ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(gauss(x)).toFixed(1); } p.push(`<path class="ln" d="${d}" stroke="var(--ink)" stroke-width="1.3" stroke-dasharray="4 3"/>`);
     for (const t of niceTicks(lo, hi, clamp(Math.round(W / 90), 3, 8))) p.push(`<text class="ax" x="${clamp(X(t), 18, W - 18)}" y="${H - 7}" text-anchor="middle">${esc(fmt(t / 1000))} k€</text>`);
     p.push(`<line class="bl" x1="${x0}" x2="${x1}" y1="${y0}" y2="${y0}"/>`);
-    const flag = (x, txt, color, y) => { const px = X(x), tw = txt.length * 6.3 + 12; const right = px + tw + 4 < W; p.push(`<line x1="${px}" x2="${px}" y1="${y}" y2="${y0}" stroke="${color}" stroke-width="1.6"/><rect x="${right ? px : px - tw}" y="${y - 1}" width="${tw}" height="18" rx="3" fill="${color}"/><text class="tag" x="${(right ? px : px - tw) + 6}" y="${y + 12}" style="fill:var(--panel)">${esc(txt)}</text>`); };
+    const flag = (x, txt, color, y) => { const px = X(x), tw = txt.length * 6.3 + 12; const right = px + tw + 4 < W; p.push(`<line x1="${px}" x2="${px}" y1="${y}" y2="${y0}" stroke="${color}" stroke-width="1.6"/><rect x="${right ? px : px - tw}" y="${y - 1}" width="${tw}" height="18" fill="${color}"/><text class="tag" x="${(right ? px : px - tw) + 6}" y="${y + 12}" style="fill:var(--panel)">${esc(txt)}</text>`); };
     if (-st.var >= lo) flag(-st.var, `${tr('VaR')} ${fmt(-st.var / 1000, 1)} k€`, 'var(--neg)', 30); if (-st.es >= lo) flag(-st.es, `${tr('ES')} ${fmt(-st.es / 1000, 1)} k€`, 'var(--ink)', 6);
     host.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${T('Distribution des gains et pertes à un jour')}" data-notr>${p.join('')}</svg>`;
   }
@@ -151,9 +153,9 @@ export function scatter(host, cfg) {
     for (const t of niceTicks(ylo, yhi, 5)) q.push(`<line class="gr${t === 0 ? ' z' : ''}" x1="${l}" x2="${r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="ax" x="${l - 8}" y="${Y(t) + 4}" text-anchor="end">${esc(cfg.yfmt(t))}</text>`);
     for (const t of niceTicks(0, xhi, clamp(Math.round(W / 110), 3, 7))) q.push(`<text class="ax" x="${X(t)}" y="${b + 16}" text-anchor="middle">${esc(cfg.xfmt(t))}</text>`);
     q.push(`<text class="ax" x="${(l + r) / 2}" y="${H - 4}" text-anchor="middle">${T(cfg.xlabel)}</text>`);
-    const mw = Math.max(...P.map(p => p.r || 0)) || 1; const placed = [];
+    const mw = Math.max(...P.map(p => p.r || 0)) || 1; const placed = P.map(p => { const R = p.r ? 5 + Math.sqrt(p.r / mw) * 15 : 5; return { a: X(p.x) - R, b: X(p.x) + R, c: Y(p.y) - R, d: Y(p.y) + R }; }); // une étiquette n'est posée ni sur une autre, ni sur une bulle
     [...P].sort((a, c) => (c.r || 0) - (a.r || 0)).forEach(p => { const R = p.r ? 5 + Math.sqrt(p.r / mw) * 15 : 5; const x = X(p.x), y = Y(p.y); const box = (cx, cy) => ({ a: cx, b: cx + p.label.length * 7 + 4, c: cy - 10, d: cy + 3 }); const free = o => o.b < W && o.c > 0 && !placed.some(z => o.a < z.b && o.b > z.a && o.c < z.d && o.d > z.c);
-      const opts = [[x + R + 4, y + 4], [x - R - 6 - p.label.length * 7, y + 4], [x - p.label.length * 3.5, y - R - 5], [x - p.label.length * 3.5, y + R + 13]]; const o = opts.find(([a, c]) => free(box(a, c))) || opts[0]; placed.push(box(...o));
+      const opts = [[x + R + 4, y + 4], [x - R - 8 - p.label.length * 7, y + 4], [x - p.label.length * 3.5, y - R - 5], [x - p.label.length * 3.5, y + R + 13]]; const o = opts.find(([a, c]) => free(box(a, c))) || opts[0]; placed.push(box(...o));
       q.push(`<a href="${esc(p.href || '#')}"><circle class="bub" cx="${x}" cy="${y}" r="${R}" style="--c:${p.color}"><title>${esc(p.tip)}</title></circle><text class="pl" x="${o[0]}" y="${o[1]}">${esc(p.label)}</text></a>`); });
     host.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${T(cfg.title)}" data-notr>${q.join('')}</svg>`;
   };
@@ -188,9 +190,6 @@ export function spark(values, { w = 96, h = 26, color, area = true, base = false
   const v = values.filter(x => x != null && isFinite(x)); if (v.length < 2) return ''; const lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1; const c = color || (v[v.length - 1] >= v[0] ? 'var(--pos)' : 'var(--neg)');
   const X = i => (i / (v.length - 1) * (w - 4) + 1).toFixed(1), Y = x => (h - 3 - (x - lo) / r * (h - 6)).toFixed(1); const d = v.map((x, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(x)).join('');
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" ${base ? 'preserveAspectRatio="none"' : `width="${w}" height="${h}"`} aria-hidden="true">${area ? `<path d="${d}L${X(v.length - 1)} ${h}L1 ${h}Z" fill="${c}" opacity=".12"/>` : ''}<path d="${d}" fill="none" stroke="${c}" stroke-width="1.5" stroke-linejoin="round" ${base ? 'vector-effect="non-scaling-stroke"' : ''}/>${base ? '' : `<circle cx="${X(v.length - 1)}" cy="${Y(v[v.length - 1])}" r="2" fill="${c}"/>`}</svg>`;
-}
-export function sparkBars(values, { w = 96, h = 26 } = {}) {
-  const m = Math.max(...values.map(Math.abs)) || 1, bw = w / values.length; return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${values.map((v, i) => { const a = Math.max(1, Math.abs(v) / m * (h / 2 - 1)); return `<rect x="${(i * bw + bw * .15).toFixed(1)}" y="${(v >= 0 ? h / 2 - a : h / 2).toFixed(1)}" width="${(bw * .7).toFixed(1)}" height="${a.toFixed(1)}" fill="${v >= 0 ? 'var(--pos)' : 'var(--neg)'}"/>`; }).join('')}</svg>`;
 }
 
 /* Barres horizontales, autour de zéro si des valeurs sont négatives ; en cascade si chaque ligne donne [début, fin] */
