@@ -1,13 +1,17 @@
 // ARM Portfolio Web : accès aux données (Supabase, ou instantané local en mode démo)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SCHEMA } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SCHEMA } from './config.js?v=30';
 const SCHEMA = SUPABASE_SCHEMA || 'public';
 
 const TABLES = ['instruments', 'prices', 'quotes', 'positions', 'transactions', 'history', 'settings', 'notes'];
 const KEYS = { instruments: 'ticker', quotes: 'ticker', history: 'd', settings: 'key', notes: 'key', prices: null };
 
+// Deux portefeuilles : « final » (projet rendu, figé au 18/12, fichier final.json) et « live » (suivi en direct, base Supabase)
 export const store = {
-  mode: 'demo', sb: null, user: null, member: false,
-  data: null, listeners: new Set(),
+  view: 'final', mode: 'final', sb: null, user: null, isMember: false,
+  sets: { final: null, live: null }, listeners: new Set(),
+  get data() { return this.sets[this.view]; },
+  get asOf() { return this.view === 'final' ? this.sets.final.asOf : null; },
+  get member() { return this.view === 'live' && this.isMember; }, // le projet rendu ne se modifie pas
   onChange(fn) { this.listeners.add(fn); },
   emit(what) { for (const fn of this.listeners) fn(what); },
 };
@@ -28,36 +32,55 @@ async function fetchAll(table, order) {
 }
 const ORDER = { prices: ['ticker', 'd'], positions: ['id'], transactions: ['id'], history: ['d'], instruments: ['ticker'], quotes: ['ticker'], settings: ['key'], notes: ['key'] };
 
+// final.json range les cours par titre, sur une liste de dates commune, pour rester léger
+function unpack(f) {
+  const prices = [];
+  for (const tk in f.px) { const s = f.px[tk]; let k = 0;
+    s.i.forEach((g, j) => { k = j ? k + g : g; prices.push({ ticker: tk, d: f.days[k], close: s.c[j], open: s.o[j], high: s.h[j], low: s.l[j] }); }); }
+  const { px, days, ...rest } = f; return { ...rest, prices, quotes: [] };
+}
+async function loadFinal() {
+  if (store.sets.final) return;
+  const r = await fetch('final.json?v=30'); if (!r.ok) throw new Error('le fichier du projet rendu est introuvable');
+  store.sets.final = unpack(await r.json());
+}
+
 export async function init() {
-  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-    try {
-      const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
-      store.sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { db: { schema: SCHEMA } });
-      store.mode = 'live';
-      const load = async () => Object.fromEntries(await Promise.all(TABLES.map(async t => [t, await fetchAll(t, ORDER[t])])));
-      const cached = readCache();
-      if (cached) { // affichage immédiat avec la dernière copie, puis mise à jour en arrière-plan
-        store.data = cached; store.stale = true;
-        load().then(d => { store.data = d; store.stale = false; writeCache(d); store.emit('data'); }).catch(e => console.error('Rafraîchissement impossible', e));
-      } else { store.data = await load(); writeCache(store.data); }
-      const { data: { session } } = await store.sb.auth.getSession();
-      await setUser(session?.user || null);
-      store.sb.auth.onAuthStateChange((_e, s) => { setTimeout(() => setUser(s?.user || null).then(() => store.emit('auth')), 0); });
-      subscribe();
-      setInterval(refreshQuotes, 60000); // filet de sécurité si le temps réel décroche
-      return;
-    } catch (e) {
-      console.error('Supabase indisponible, passage en mode démo', e);
-      store.error = e.message || String(e);
-    }
-  }
-  let snap;
-  try { const r = await fetch('data/snapshot.json', { cache: 'no-store' }); if (!r.ok) throw new Error(); snap = await r.json(); }
-  catch (e) { throw new Error('la base de données ne répond pas pour le moment. Réessaie dans quelques minutes.'); }
-  store.mode = 'demo';
-  store.data = Object.fromEntries(TABLES.map(t => [t, snap[t] || []]));
-  store.generated = snap.generated;
-  store.member = true; // en démo, tout le monde peut tester la saisie (rien n'est enregistré)
+  let want = 'final';
+  try { const q = new URLSearchParams(location.search).get('vue'); want = q === 'direct' ? 'live' : q === 'final' ? 'final' : localStorage.getItem('arm-view') === 'live' ? 'live' : 'final'; } catch (e) { }
+  await setView(want);
+}
+export async function setView(v) {
+  if (v === 'live') { try { await loadLive(); } catch (e) { await loadFinal(); if (!store.sets.live) { startDemo(e); } } }
+  else { try { await loadFinal(); } catch (e) { await loadLive(); v = 'live'; } store.mode = 'final'; }
+  if (v === 'live') store.mode = store.demo ? 'demo' : 'live';
+  store.view = v;
+  try { localStorage.setItem('arm-view', v); } catch (e) { }
+}
+// base injoignable : le suivi en direct devient une démonstration à partir du projet rendu, rien n'est enregistré
+function startDemo(e) {
+  console.error('Supabase indisponible, passage en mode démo', e);
+  store.error = e?.message || String(e); store.demo = true; store.isMember = true;
+  const f = store.sets.final; store.sets.live = { ...f, positions: f.positions.map(x => ({ ...x })), transactions: f.transactions.map(x => ({ ...x })), instruments: f.instruments.map(x => ({ ...x })), settings: f.settings.map(x => ({ ...x })), history: [...f.history], notes: [], asOf: null };
+}
+
+let liveReady = null;
+export function loadLive() { return liveReady ||= connect().catch(e => { liveReady = null; throw e; }); }
+async function connect() {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) throw new Error('base non configurée');
+  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+  store.sb ||= createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { db: { schema: SCHEMA } });
+  const load = async () => Object.fromEntries(await Promise.all(TABLES.map(async t => [t, await fetchAll(t, ORDER[t])])));
+  const cached = readCache();
+  if (cached) { // affichage immédiat avec la dernière copie, puis mise à jour en arrière-plan
+    store.sets.live = cached;
+    load().then(d => { store.sets.live = d; writeCache(d); store.emit('data'); }).catch(e => console.error('Rafraîchissement impossible', e));
+  } else { store.sets.live = await load(); writeCache(store.sets.live); }
+  const { data: { session } } = await store.sb.auth.getSession();
+  await setUser(session?.user || null);
+  store.sb.auth.onAuthStateChange((_e, s) => { setTimeout(() => setUser(s?.user || null).then(() => store.emit('auth')), 0); });
+  subscribe();
+  setInterval(refreshQuotes, 60000); // filet de sécurité si le temps réel décroche
 }
 
 const CACHE = 'arm-cache-v1';
@@ -65,30 +88,30 @@ function readCache() { try { const c = JSON.parse(localStorage.getItem(CACHE)); 
 function writeCache(d) { try { localStorage.setItem(CACHE, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* stockage plein ou interdit : on s'en passe */ } }
 
 async function setUser(user) {
-  store.user = user; store.member = false; store.memberName = null;
+  store.user = user; store.isMember = false; store.memberName = null;
   if (user) {
     const { data } = await store.sb.from('members').select('*').limit(1);
-    store.member = !!(data && data.length);
+    store.isMember = !!(data && data.length);
     store.memberName = data?.[0]?.first_name || null;
   }
 }
 
 async function refreshQuotes() {
   const { data } = await store.sb.from('quotes').select('*');
-  if (data) { store.data.quotes = data; store.emit('quotes'); }
+  if (data) { store.sets.live.quotes = data; store.emit('quotes'); }
 }
 
 function subscribe() {
   const ch = store.sb.channel('arm-live');
   ch.on('postgres_changes', { event: '*', schema: SCHEMA, table: 'quotes' }, p => {
     const row = p.new; if (!row || !row.ticker) return;
-    const q = store.data.quotes; const i = q.findIndex(x => x.ticker === row.ticker);
+    const q = store.sets.live.quotes; const i = q.findIndex(x => x.ticker === row.ticker);
     if (i >= 0) q[i] = row; else q.push(row);
     clearTimeout(subscribe.t); subscribe.t = setTimeout(() => store.emit('quotes'), 400);
   });
   for (const t of ['positions', 'transactions']) {
     ch.on('postgres_changes', { event: '*', schema: SCHEMA, table: t }, async () => {
-      store.data[t] = await fetchAll(t, ORDER[t]); store.emit(t);
+      store.sets.live[t] = await fetchAll(t, ORDER[t]); store.emit(t);
     });
   }
   ch.subscribe();
@@ -105,10 +128,10 @@ let demoId = 100000;
 async function insert(table, row) {
   if (store.mode === 'demo') {
     const r = { ...row }; if (!KEYS[table] && table !== 'prices') r.id = ++demoId;
-    store.data[table].push(r); return r;
+    store.sets.live[table].push(r); return r;
   }
   const { data, error } = await store.sb.from(table).insert(row).select().single();
-  if (error) throw error; store.data[table].push(data); return data;
+  if (error) throw error; store.sets.live[table].push(data); return data;
 }
 async function update(table, key, patch) {
   const k = KEYS[table] || 'id';
@@ -116,7 +139,7 @@ async function update(table, key, patch) {
     const { error } = await store.sb.from(table).update(patch).eq(k, key);
     if (error) throw error;
   }
-  const r = store.data[table].find(x => x[k] === key); if (r) Object.assign(r, patch);
+  const r = store.sets.live[table].find(x => x[k] === key); if (r) Object.assign(r, patch);
 }
 export async function upsert(table, row) {
   const k = KEYS[table];
@@ -124,7 +147,7 @@ export async function upsert(table, row) {
     const { error } = await store.sb.from(table).upsert(row, { onConflict: k });
     if (error) throw error;
   }
-  const arr = store.data[table]; const i = arr.findIndex(x => x[k] === row[k]);
+  const arr = store.sets.live[table]; const i = arr.findIndex(x => x[k] === row[k]);
   if (i >= 0) arr[i] = { ...arr[i], ...row }; else arr.push(row);
 }
 export { update };
@@ -139,7 +162,8 @@ export async function logTrade(parts) {
   return realised;
 }
 
-const by = () => store.user?.email || (store.mode === 'demo' ? 'démo' : null);
+// prénom seulement : la table est lisible par tous, l'adresse e-mail n'a pas à y figurer
+const by = () => store.memberName || store.user?.email?.split('@')[0] || (store.mode === 'demo' ? 'démo' : null);
 
 // Ouverture d'une position (action, option ou future) avec sa ligne de transaction
 export async function openPosition(p, fx = 1) {

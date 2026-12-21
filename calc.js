@@ -60,9 +60,9 @@ export function buildMarket(data) {
     const q = quotes.get(tk); if (q && +q.price > 0) return +q.price;
     const s = series.get(tk); return s && s.length ? s[s.length - 1].close : null;
   };
-  const prevClose = tk => {
-    const q = quotes.get(tk); if (q && q.prev_close) return +q.prev_close;
-    const s = series.get(tk); return s && s.length > 1 ? s[s.length - 2].close : null;
+  const prevClose = tk => { // clôture de la séance précédente, lue dans l'historique (la source oublie parfois une séance dans prev_close)
+    const s = series.get(tk); if (s && s.length > 1) return s[s.length - 2].close;
+    const q = quotes.get(tk); return q && q.prev_close ? +q.prev_close : null;
   };
   // Calendrier commun : dates de l'EURO STOXX 50 (comme RETURNS dans l'Excel)
   const ref = series.get('SX5E') || [...series.values()].sort((a, b) => b.length - a.length)[0] || [];
@@ -145,6 +145,25 @@ export function valuePortfolio(data, mkt, { asOf = todayISO(), spot = mkt.spot }
   };
 }
 
+// Portefeuille tel qu'il était à la clôture du jour d : positions, trésorerie et cours connus ce jour-là
+export function portfolioAt(data, mkt, d) {
+  const last = tk => { const s = mkt.series.get(tk); if (!s) return -1; let a = 0, b = s.length - 1, k = -1; while (a <= b) { const m = (a + b) >> 1; if (s[m].d <= d) { k = m; a = m + 1; } else b = m - 1; } return k; };
+  const spot = tk => { const k = last(tk); return k < 0 ? null : mkt.series.get(tk)[k].close; };
+  const prevClose = tk => { const k = last(tk); return k < 1 ? null : mkt.series.get(tk)[k - 1].close; };
+  const m = { ...mkt, spot, prevClose, fx: cur => cur === 'USD' ? (spot('EURUSD') || 1) : 1 };
+  const positions = data.positions.filter(p => p.open_date <= d).map(p => (p.status === 'closed' && p.close_date > d ? { ...p, status: 'open', realised: 0 } : p));
+  const sub = { ...data, positions, transactions: data.transactions.filter(t => t.d <= d) };
+  return { data: sub, mkt: m, val: valuePortfolio(sub, m, { asOf: d }) };
+}
+
+// Historique recalculé aux cours de clôture à partir du jour `from` (les lignes antérieures sont gardées telles quelles)
+export function rebuildHistory(data, mkt, from, to) {
+  const kept = data.history.filter(h => h.d < from); const rec = new Map(data.history.map(h => [h.d, h]));
+  const days = (mkt.series.get('SX5E') || []).map(x => x.d).filter(d => d >= from && d <= to);
+  return [...kept, ...days.map(d => { const { mkt: m, val } = portfolioAt(data, mkt, d);
+    return { d, cash: val.cash, equity: val.equity, options: val.optMV, futures: val.futPnL, total: val.total, sx5e: m.spot('SX5E'), sxxp: m.spot('SXXP'), var99: rec.get(d)?.var99 ?? null, source: 'Clôtures' }; })];
+}
+
 // Regroupe les lignes d'actions ouvertes par titre (prix moyen pondéré)
 export function groupStocks(val) {
   const m = new Map();
@@ -222,6 +241,20 @@ export function riskModel(data, mkt, val, { sims = 10000, seed = 42 } = {}) {
     contrib: tickers.map((tk, i) => ({ ticker: tk, exposure: eT[i], contrib: contrib[i] })).filter(c => c.exposure).sort((a, b) => b.contrib - a.contrib),
     pnlOf,
   };
+}
+
+// ---------- Backtests ----------
+// P&L simulé : positions actuelles rejouées sur les séances passées, contre une VaR EWMA (hors échantillon) et la VaR paramétrique du jour
+export function simBacktest(pnls, staticVar, lambda = 0.94, burn = 20) {
+  let v = 0; for (let i = 0; i < burn; i++) v += pnls[i] ** 2 / burn;
+  let ewma = 0, stat = 0, n = 0; const series = [];
+  for (let i = burn; i < pnls.length; i++) { const q = Z99 * Math.sqrt(v); if (pnls[i] < -q) ewma++; if (pnls[i] < -staticVar) stat++; n++; series.push({ pnl: pnls[i], ewma: q }); v = lambda * v + (1 - lambda) * pnls[i] ** 2; }
+  return { n, ewma, stat, expected: n * 0.01, series, lastEwma: Z99 * Math.sqrt(v) };
+}
+// Zone de Bâle : probabilité cumulée d'observer x dépassements ou moins si la VaR 99 % est juste
+export function baselZone(n, x) {
+  let cdf = 0, c = 1; for (let k = 0; k <= x; k++) { cdf += c * Math.pow(0.01, k) * Math.pow(0.99, n - k); c = c * (n - k) / (k + 1); }
+  return { cdf, zone: cdf < 0.95 ? 'ok' : cdf < 0.9999 ? 'warn' : 'bad' };
 }
 
 export function cholesky(A) {
@@ -313,7 +346,7 @@ export function stress(data, mkt, val, risk, mand, p = DEFAULT_STRESS) {
     eq: worst, opt: 0, fut: 0, pnl: worst, pctValue: worst / val.total, after, ret: after / val.set.initial_capital - 1, dd: after / mand.hwm - 1, distFloor: after - mand.floor, optLines: [] });
   return rows;
 }
-const pct = x => (x * 100).toFixed(0).replace('.', ',') + ' %';
+const pct = x => (x * 100).toFixed(0).replace('.', ',').replace('-', '−') + ' %';
 
 // ---------- Optimisation variance minimale ----------
 export function minVariance(mkt, tickers, lo = 0.05, hi = 0.2, iters = 4000) {
