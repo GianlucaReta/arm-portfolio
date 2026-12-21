@@ -585,6 +585,7 @@ export const EN = {
 "Triangles : ordres passés dans le projet. Les moyennes mobiles s'affichent en cliquant sur leur nom.": "Triangles: orders placed in the project. Click a moving average's name to show it.",
 "Lignes déjà clôturées": "Lines already closed",
 "Résultat réalisé": "Realised result",
+"Simulation historique": "Historical simulation",
 "dérivés inclus": "derivatives included",
 "contre l'EURO STOXX 50": "against the EURO STOXX 50",
 "loi normale": "normal distribution",

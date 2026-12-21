@@ -1,12 +1,12 @@
 // ARM Portfolio Web : structure de la page, navigation, réglages, connexion
-import { LANG, setLang, tr, translatePage, startObserver } from './i18n.js?v=31';
-import { store, init, setView, loadLive, signIn, signOut, upsert } from './data.js?v=31';
-import * as C from './calc.js?v=31';
-import { $, $$, S, compute, toast, esc, fmt, pct, tone, frDate, frDateTime, lastSession } from './ui.js?v=31';
-import { clearCharts, mode } from './charts.js?v=31';
-import { viewDashboard, viewReplay, viewPositions, viewTitle, stopReplay } from './views1.js?v=31';
-import { viewRisk, viewStress, viewOptions, viewHistory, viewMandate } from './views2.js?v=31';
-import { viewOrder, viewAssumptions } from './views3.js?v=31';
+import { LANG, setLang, tr, translatePage, startObserver } from './i18n.js?v=32';
+import { store, init, setView, loadLive, signIn, signOut, upsert } from './data.js?v=32';
+import * as C from './calc.js?v=32';
+import { $, $$, S, compute, toast, esc, fmt, pct, tone, frDate, frDateTime, lastSession } from './ui.js?v=32';
+import { clearCharts, mode } from './charts.js?v=32';
+import { viewDashboard, viewReplay, viewPositions, viewTitle, stopReplay } from './views1.js?v=32';
+import { viewRisk, viewStress, viewOptions, viewHistory, viewMandate } from './views2.js?v=32';
+import { viewOrder, viewAssumptions } from './views3.js?v=32';
 
 // ---------- Navigation ----------
 const ROUTES = [

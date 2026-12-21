@@ -1,12 +1,12 @@
 // ARM Portfolio Web : risque, stress tests, options, historique, mandat
-import * as C from './calc.js?v=31';
-import { LANG, tr } from './i18n.js?v=31';
-import { store, update } from './data.js?v=31';
-import { $, $$, S, compute, toast, esc, fmt, eur, keur, pct, sgnEur, tone, stl, frDate, dayMonth, longDate, tkCell, kv, kpi, card, seg, bindSeg, replay, phases, marks, SLEEVES, sleeveOf } from './ui.js?v=31';
-import { lineChart, histogram, scatter, hbars, calendar, ladder, track } from './charts.js?v=31';
-import { header, rerender } from './app.js?v=31';
-import { slColor, mainChart } from './views1.js?v=31';
-import { noteCard, bindNote, SET_INFO } from './views3.js?v=31';
+import * as C from './calc.js?v=32';
+import { LANG, tr } from './i18n.js?v=32';
+import { store, update } from './data.js?v=32';
+import { $, $$, S, compute, toast, esc, fmt, eur, keur, pct, sgnEur, tone, stl, frDate, dayMonth, longDate, tkCell, kv, kpi, card, seg, bindSeg, replay, phases, marks, SLEEVES, sleeveOf } from './ui.js?v=32';
+import { lineChart, histogram, scatter, hbars, calendar, ladder, track } from './charts.js?v=32';
+import { header, rerender } from './app.js?v=32';
+import { slColor, mainChart } from './views1.js?v=32';
+import { noteCard, bindNote, SET_INFO } from './views3.js?v=32';
 
 const optName = o => `${o.opt_type === 'call' ? 'Call' : 'Put'} ${fmt(+o.strike, Number.isInteger(+o.strike) ? 0 : 2)}`;
 
@@ -29,9 +29,9 @@ export function viewRisk(el) {
   </div>
   ${card('Combien peut-on perdre en une séance ?', '', `<div class="g21 grid flat"><div><div id="mc"></div><p class="hint">Trait pointillé : loi normale de même moyenne et de même écart type. Rouge : les pertes au-delà de la VaR.</p></div>
     <div class="ctl"><label class="rng"><span>Niveau de confiance <b class="num" id="cf-v"></b></span><input type="range" id="cf" min="90" max="99.5" step="0.5" value="${RK.conf}"></label>
-      <div class="duo"><div><span>VaR</span><b class="num neg" id="v-var"></b></div><div><span>Expected Shortfall</span><b class="num" id="v-es"></b></div></div><p class="prose" id="v-txt"></p></div></div>`, { tools: seg('src', [['mc', 'Monte Carlo'], ['hist', 'Historique']], RK.src), cls: 'mb' })}
+      <div class="duo"><div><span>VaR</span><b class="num neg" id="v-var"></b></div><div><span>Expected Shortfall</span><b class="num" id="v-es"></b></div></div><p class="prose" id="v-txt"></p></div></div>`, { tools: seg('src', [['mc', 'Monte Carlo'], ['hist', 'Simulation historique']], RK.src), cls: 'mb' })}
   <div class="grid g2">
-    ${card('Comparaison des méthodes', 'portefeuille complet', `<div class="tbl"><table><thead><tr><th></th><th class="n">Paramétrique</th><th class="n">Historique</th><th class="n">Monte Carlo</th></tr></thead>
+    ${card('Comparaison des méthodes', 'portefeuille complet', `<div class="tbl"><table><thead><tr><th></th><th class="n">Paramétrique</th><th class="n">Simulation historique</th><th class="n">Monte Carlo</th></tr></thead>
       <tbody>${rows.map(([l, k]) => `<tr><td>${l}</td><td class="n">${eur(r.total[k])}</td><td class="n">${eur(r.hist[k])}</td><td class="n">${eur(r.mc[k])}</td></tr>`).join('')}</tbody></table></div>
       <p class="hint">La méthode paramétrique suppose des rendements normaux et traite les options par leur delta. Les deux autres réévaluent chaque option en Black-Scholes.</p>`)}
     ${card('Variance minimale', 'lignes actuelles hors monétaire, poids entre 5 % et 20 %', mv ? `${hbars(mv.weights.map(w => ({ label: esc(w.ticker), v: w.w, color: slColor[sleeveOf(w.ticker)], tone: false })).sort((a, b) => b.v - a.v), { f: v => pct(v, 1) })}<p class="hint">Volatilité annuelle de ce panier : ${pct(mv.vol, 1)}, contre ${pct(r.stocksOnly.annualVol, 1)} pour les actions détenues.</p>` : '<div class="empty">Pas assez de lignes pour respecter les bornes.</div>')}
