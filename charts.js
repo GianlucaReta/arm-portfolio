@@ -1,6 +1,6 @@
 // ARM Portfolio Web : graphiques (SVG, sans dépendance). Les couleurs viennent des variables CSS, donc le thème suit tout seul.
-import { fmt, pct, esc, dayMonth, frDate, monthName, tone } from './ui.js?v=33';
-import { tr } from './i18n.js?v=33';
+import { fmt, pct, esc, dayMonth, frDate, monthName, tone } from './ui.js?v=34';
+import { tr } from './i18n.js?v=34';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const T = s => esc(tr(s));

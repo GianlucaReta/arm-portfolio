@@ -1,7 +1,7 @@
 // ARM Portfolio Web : outils communs (formats, état calculé, petits composants)
-import * as C from './calc.js?v=33';
-import { LANG, LOC, tr } from './i18n.js?v=33';
-import { store } from './data.js?v=33';
+import * as C from './calc.js?v=34';
+import { LANG, LOC, tr } from './i18n.js?v=34';
+import { store } from './data.js?v=34';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -59,8 +59,8 @@ export function replay() {
 export const PHASES = [
   { d: '2026-09-17', name: 'Défensif', title: 'Protéger', text: "Portefeuille de variance minimale sur dix grandes valeurs de la zone euro. Cinq futures vendus ramènent le bêta de 0,39 à 0,02, et un collar protège TotalEnergies." },
   { d: '2026-10-06', name: 'Agressif', title: 'Prendre du risque', text: "Nouveau mandat : la couverture est retirée, l'énergie renforcée, douze futures achetés. Le lendemain, trois futures sont remplacés par douze calls pour que la perte reste bornée." },
-  { d: '2026-10-31', name: 'Barbell', title: 'Séparer le sûr du risqué', text: "10 % en monétaire, 40 % en énergie, 50 % en valeurs très volatiles. Chaque ligne risquée est vendue à −30 % ou à +30 %." },
-  { d: '2026-12-01', name: 'Rebond', title: 'Parier avec une perte bornée', text: "Après la chute de novembre, Exail est vendue pour acheter des calls sur l'EURO STOXX 50, Infineon et Abivax. La perte maximale est la prime payée." },
+  { d: '2026-10-31', name: 'Trois poches', title: 'Séparer le sûr du risqué', text: "10 % en monétaire, 40 % en énergie, 50 % en valeurs très volatiles. Chaque ligne risquée est vendue à −30 % ou à +30 %." },
+  { d: '2026-12-01', name: 'Calls', title: 'Parier avec une perte bornée', text: "Après la chute de novembre, Exail est vendue pour acheter des calls sur l'EURO STOXX 50, Infineon et Abivax. La perte maximale est la prime payée." },
 ];
 // bornes de chaque phase dans l'historique : la performance part de la dernière clôture avant les ordres
 export function phases() {

@@ -1,12 +1,12 @@
 // ARM Portfolio Web : risque, stress tests, options, historique, mandat
-import * as C from './calc.js?v=33';
-import { LANG, tr } from './i18n.js?v=33';
-import { store, update } from './data.js?v=33';
-import { $, $$, S, compute, toast, esc, fmt, eur, keur, pct, sgnEur, tone, stl, frDate, dayMonth, longDate, tkCell, kv, kpi, card, seg, bindSeg, replay, phases, marks, SLEEVES, sleeveOf } from './ui.js?v=33';
-import { lineChart, histogram, scatter, hbars, calendar, ladder, track } from './charts.js?v=33';
-import { header, rerender } from './app.js?v=33';
-import { slColor, mainChart } from './views1.js?v=33';
-import { noteCard, bindNote, SET_INFO } from './views3.js?v=33';
+import * as C from './calc.js?v=34';
+import { LANG, tr } from './i18n.js?v=34';
+import { store, update } from './data.js?v=34';
+import { $, $$, S, compute, toast, esc, fmt, eur, keur, pct, sgnEur, tone, stl, frDate, dayMonth, longDate, tkCell, kv, kpi, card, seg, bindSeg, replay, phases, marks, SLEEVES, sleeveOf } from './ui.js?v=34';
+import { lineChart, histogram, scatter, hbars, calendar, ladder, track } from './charts.js?v=34';
+import { header, rerender } from './app.js?v=34';
+import { slColor, mainChart } from './views1.js?v=34';
+import { noteCard, bindNote, SET_INFO } from './views3.js?v=34';
 
 const optName = o => `${o.opt_type === 'call' ? 'Call' : 'Put'} ${fmt(+o.strike, Number.isInteger(+o.strike) ? 0 : 2)}`;
 

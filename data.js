@@ -1,5 +1,5 @@
 // ARM Portfolio Web : accès aux données (Supabase, ou instantané local en mode démo)
-import { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SCHEMA } from './config.js?v=33';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SCHEMA } from './config.js?v=34';
 const SCHEMA = SUPABASE_SCHEMA || 'public';
 
 const TABLES = ['instruments', 'prices', 'quotes', 'positions', 'transactions', 'history', 'settings', 'notes'];
@@ -41,7 +41,7 @@ function unpack(f) {
 }
 async function loadFinal() {
   if (store.sets.final) return;
-  const r = await fetch('final.json?v=33'); if (!r.ok) throw new Error('le fichier du projet rendu est introuvable');
+  const r = await fetch('final.json?v=34'); if (!r.ok) throw new Error('le fichier du projet rendu est introuvable');
   store.sets.final = unpack(await r.json());
 }
 

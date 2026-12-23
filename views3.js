@@ -1,10 +1,10 @@
 // ARM Portfolio Web : passer un ordre, clôturer, textes modifiables, hypothèses et contrôle
-import * as C from './calc.js?v=33';
-import { LANG, tr } from './i18n.js?v=33';
-import { store, openPosition, closePosition, logTrade, addInstrument, upsert } from './data.js?v=33';
-import { $, $$, S, compute, toast, esc, fmt, eur, pct, sgnEur, tone, frDate, frDateTime, kv, card } from './ui.js?v=33';
-import { header, params, rerender, openModal, switchView } from './app.js?v=33';
-import { setPosTab } from './views1.js?v=33';
+import * as C from './calc.js?v=34';
+import { LANG, tr } from './i18n.js?v=34';
+import { store, openPosition, closePosition, logTrade, addInstrument, upsert } from './data.js?v=34';
+import { $, $$, S, compute, toast, esc, fmt, eur, pct, sgnEur, tone, frDate, frDateTime, kv, card } from './ui.js?v=34';
+import { header, params, rerender, openModal, switchView } from './app.js?v=34';
+import { setPosTab } from './views1.js?v=34';
 
 export function closeModal(id) {
   const { val, mkt } = S;
@@ -274,7 +274,7 @@ function recon() {
   const x = S.data.excel; if (S.live || !x) return ''; const { val, risk, mand } = S; const st = Object.fromEntries(C.stress(S.data, S.mkt, val, risk, mand).map(s => [s.key, s.pnl]));
   const rows = [['Valeur du portefeuille', val.total, x.value, eur], ['Plus haut historique', mand.hwm, x.hwm, eur], ['Plancher du mandat', mand.floor, x.floor, eur], ['Exposition / valeur', val.exposureRatio, x.expo, v => fmt(v, 2) + ' x'], ['Choc pétrolier', st.energy, x.energy, eur], ['Choc semi-conducteurs', st.semi, x.semi, eur], ['Stops déclenchés', st.stops, x.stops, eur], ['Krach corrélé', st.crash, x.crash, eur], ['VaR 99 % paramétrique', risk.total.var99, x.varParam, eur], ['VaR 99 % historique', risk.hist.var99, x.varHist, eur], ['VaR 99 % Monte Carlo', risk.mc.var99, x.varMC, eur]];
   return card("Contrôle : le site contre l'Excel", 'deux moteurs de calcul séparés, le même portefeuille au 18/12/2026', `<div class="tbl"><table><thead><tr><th>Mesure</th><th class="n">Site</th><th class="n">Excel</th><th class="n">Écart</th></tr></thead><tbody>${rows.map(([l, a, b, f]) => { const d = a / b - 1; return `<tr><td>${l}</td><td class="n">${f(a)}</td><td class="n">${f(b)}</td><td class="n">${Math.abs(d) < 5e-4 ? '<span class="pill ok">identique</span>' : pct(d, 1, true)}</td></tr>`; }).join('')}</tbody></table></div>
-    <p class="hint">Les écarts restants portent sur les volatilités et les bêtas. L'Excel les calcule sur des cours Microsoft jusqu'au 27/11, le site sur des cours Yahoo jusqu'au 18/12. Monte Carlo ajoute son tirage aléatoire.</p>`, { cls: 'mb' });
+    <p class="hint">Les écarts restants portent sur les volatilités et les bêtas : l'Excel utilise des cours Microsoft, le site des cours Yahoo. Monte Carlo ajoute son tirage aléatoire.</p>`, { cls: 'mb' });
 }
 
 // ---------- Textes modifiables (mandat, hypothèses) ----------

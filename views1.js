@@ -1,11 +1,11 @@
 // ARM Portfolio Web : tableau de bord, rejouer, positions, fiche titre
-import * as C from './calc.js?v=33';
-import { LANG, tr } from './i18n.js?v=33';
-import { store } from './data.js?v=33';
-import { $, $$, S, esc, fmt, eur, keur, pct, sgnEur, tone, stl, frDate, longDate, dayMonth, tkCell, kv, kpi, card, seg, bindSeg, replay, phases, phaseAt, PHASES, marks, SLEEVES, sleeveOf } from './ui.js?v=33';
-import { lineChart, treemap, spark, hbars, ladder, track } from './charts.js?v=33';
-import { header, params, rerender } from './app.js?v=33';
-import { closeModal } from './views3.js?v=33';
+import * as C from './calc.js?v=34';
+import { LANG, tr } from './i18n.js?v=34';
+import { store } from './data.js?v=34';
+import { $, $$, S, esc, fmt, eur, keur, pct, sgnEur, tone, stl, frDate, longDate, dayMonth, tkCell, kv, kpi, card, seg, bindSeg, replay, phases, phaseAt, PHASES, marks, SLEEVES, sleeveOf } from './ui.js?v=34';
+import { lineChart, treemap, spark, hbars, ladder, track } from './charts.js?v=34';
+import { header, params, rerender } from './app.js?v=34';
+import { closeModal } from './views3.js?v=34';
 
 const optName = o => `${o.opt_type === 'call' ? 'Call' : 'Put'} ${fmt(+o.strike, Number.isInteger(+o.strike) ? 0 : 2)}`;
 export const slColor = { ENERGIE: 'var(--s1)', RISQUEE: 'var(--s2)', SEMI: 'var(--s3)', PARAPETROLIER: 'var(--s4)', MONETAIRE: 'var(--s5)', CASH: 'var(--s6)', INDICE: 'var(--s7)', DEFENSIF: 'var(--s7)', AUTRE: 'var(--s7)', OPTIONS: 'var(--s7)' };
